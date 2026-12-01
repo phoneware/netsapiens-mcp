@@ -11,7 +11,7 @@ import type { AccessIdentity } from '../access/types.js';
 const identity: AccessIdentity = { platform: 'https://pbx.example', tenant: 'example', user: 'user', subject: 'user@example', role: '', tier: 'user' };
 const uri = 'https://ai.example/callback?secret=1';
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('blocked redirect reports', () => {
   it('maps shared vectors to entries that approve the original URI', () => {
@@ -106,17 +106,21 @@ describe('blocked redirect reports', () => {
 
   it('drops the timed-out count but reports later refusals', async () => {
     vi.useFakeTimers();
+    const deadline = vi.spyOn(AbortSignal, 'timeout');
     const report = vi.fn().mockImplementationOnce(() => new Promise(() => {})).mockResolvedValue(202);
     const refused = createBlockedRedirectReporter({ report });
     refused(identity, uri); await flush();
+    // The request is bound to its own 15 second deadline, so a hung registry cannot hold the connection open.
+    expect(deadline).toHaveBeenCalledWith(15_000);
     const signal = report.mock.calls[0][1] as AbortSignal;
-    await vi.advanceTimersByTimeAsync(14_999);
     expect(signal.aborted).toBe(false);
+    // The queue is freed at the same deadline: one refusal before it is still counted for the next send, and later refusals are reported.
+    await vi.advanceTimersByTimeAsync(14_999);
+    refused(identity, uri);
     await vi.advanceTimersByTimeAsync(1);
-    expect(signal.aborted).toBe(true);
     refused(identity, uri);
     await vi.advanceTimersByTimeAsync(585_000);
-    expect(report.mock.calls[1][0].count).toBe(1);
+    expect(report.mock.calls[1][0].count).toBe(2);
   });
 
   it('keeps the decision credential after report 403', async () => {
@@ -135,7 +139,7 @@ describe('blocked redirect reports', () => {
     const client = createAccessRegistryClient({ enabled: true, baseUrl: 'http://127.0.0.1:1234', connector: 'connector', auth: { mode: 'google-id-token', audience: 'aud' }, timeoutMs: 3000, maxStaleSeconds: 0 }, { fetch, metadataUrl: 'http://metadata.test' });
     const query = { ...identity };
     expect((await client.decide(query)).decision?.decision).toBe('allow');
-    expect(await client.report({ platform: identity.platform, tenant: identity.tenant, entry: 'loopback', count: 1 }, new AbortController().signal)).toBe(403);
+    expect(await client.report({ platform: identity.platform, tenant: identity.tenant, entry: 'loopback', count: 1 }, AbortSignal.timeout(5000))).toBe(403);
     expect((await client.decide({ ...query, tenant: 'another' })).decision?.decision).toBe('allow');
     expect(fetch.mock.calls.filter(([url]) => isMetadata(url))).toHaveLength(1);
   });
@@ -147,7 +151,7 @@ describe('blocked redirect reports', () => {
     const address = server.address();
     if (address === null || typeof address === 'string') throw new Error('missing address');
     const moduleUrl = new URL('../access/registry-client.ts', import.meta.url).href;
-    const code = `import {createAccessRegistryClient} from ${JSON.stringify(moduleUrl)}; const c=createAccessRegistryClient({enabled:true,baseUrl:'http://127.0.0.1:${address.port}',connector:'x',auth:{mode:'none'},timeoutMs:3000,maxStaleSeconds:0}); c.report({platform:'https://pbx.example',tenant:'example',entry:'loopback',count:1},new AbortController().signal).catch(()=>{});`;
+    const code = `import {createAccessRegistryClient} from ${JSON.stringify(moduleUrl)}; const c=createAccessRegistryClient({enabled:true,baseUrl:'http://127.0.0.1:${address.port}',connector:'x',auth:{mode:'none'},timeoutMs:3000,maxStaleSeconds:0}); c.report({platform:'https://pbx.example',tenant:'example',entry:'loopback',count:1},AbortSignal.timeout(2000)).catch(()=>{});`;
     let deadline: NodeJS.Timeout | undefined;
     const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', code], { stdio: 'ignore' });
     try {
@@ -165,7 +169,7 @@ describe('blocked redirect reports', () => {
   it('shares credentials, strips subjects, and posts to the registry', async () => {
     const fetch = vi.fn().mockResolvedValue(new Response('', { status: 202 }));
     const client = createAccessRegistryClient({ enabled: true, baseUrl: 'http://127.0.0.1:1234', connector: 'connector', auth: { mode: 'bearer', token: 'secret' }, timeoutMs: 3000, maxStaleSeconds: 600 }, { fetch });
-    await client.report({ platform: identity.platform, tenant: identity.tenant, entry: 'loopback', count: 1 }, new AbortController().signal);
+    await client.report({ platform: identity.platform, tenant: identity.tenant, entry: 'loopback', count: 1 }, AbortSignal.timeout(5000));
     const [url, init] = fetch.mock.calls[0];
     expect(url).toBe('http://127.0.0.1:1234/v1/blocked-redirects');
     expect(init.headers.Authorization).toBe('Bearer secret');

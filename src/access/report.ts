@@ -43,14 +43,15 @@ export function createBlockedRedirectReporter(client: Sender): (identity: Access
     pending.count = 0;
     schedule(key, pending);
     let timeout: NodeJS.Timeout;
-    const controller = new AbortController();
+    // The request gives up by its own deadline; the race below also frees the queue at the same deadline.
+    const signal = AbortSignal.timeout(TIMEOUT_MS);
     const timed = new Promise<'timeout'>((resolve) => {
-      timeout = setTimeout(() => { controller.abort(); resolve('timeout'); }, TIMEOUT_MS);
+      timeout = setTimeout(() => resolve('timeout'), TIMEOUT_MS);
       timeout.unref();
     });
     const request = Promise.resolve().then(() => client.report({
       platform: pending.platform, tenant: pending.tenant, entry: pending.entry, count,
-    }, controller.signal)).catch(() => 'network' as const);
+    }, signal)).catch(() => 'network' as const);
     void Promise.race([request, timed]).then((result) => {
       clearTimeout(timeout);
       if (disabled || pending.disabled) return;
