@@ -233,7 +233,7 @@ The entry is `loopback` for http or https on `localhost`, `127.0.0.1`, `[::1]` o
 
 The first refusal is sent immediately. Later refusals for the same tenant and entry are coalesced into at most one request per ten minutes, with a count from 1 to 1000. The request has its own 15-second timeout and is never awaited by sign-in. At most 1000 keys are held in memory.
 
-A 202 means accepted or ignored. A 404, 405 or 501 disables reporting until restart. A 400 drops that key until restart. A 429, 5xx or network error before a response retains the count for the next window. A timeout drops the count because the registry may already have stored it. Counts are lower bounds and are lost on restart.
+A 202 means accepted or ignored. A 404, 405 or 501 disables reporting until restart. A 400 suppresses that key for up to ten minutes in a bounded least-recently-used set. A 429, 5xx or network error before a response retains the count for the next window. A timeout drops the count because the registry may already have stored it. Counts are lower bounds and are lost on restart.
 
 ## Identity
 

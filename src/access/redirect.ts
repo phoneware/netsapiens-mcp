@@ -74,7 +74,12 @@ export function reportEntryFor(uri: string): string | undefined {
     return LOOPBACK_ENTRY;
   }
   if (url.protocol !== 'https:') return undefined;
-  return `https://${url.host}${url.pathname.replace(/\/+$/, '')}`;
+  const path = url.pathname;
+  let end = path.length;
+  while (end > 0 && path.charCodeAt(end - 1) === 47) end--;
+  const prefix = `https://${url.host}`;
+  if (prefix.length + end > 2048) return undefined;
+  return prefix + path.slice(0, end);
 }
 
 
