@@ -1,0 +1,17 @@
+[
+  { "uri": "http://localhost:1234/callback?code=x", "entry": "loopback" },
+  { "uri": "https://localhost/callback", "entry": "loopback" },
+  { "uri": "http://127.0.0.1:1234/callback", "entry": "loopback" },
+  { "uri": "http://[::1]:1234/callback", "entry": "loopback" },
+  { "uri": "https://APP.example/callback/", "entry": "https://app.example/callback" },
+  { "uri": "https://app.example:443/callback?code=x", "entry": "https://app.example/callback" },
+  { "uri": "https://app.example:8443/a%20b", "entry": "https://app.example:8443/a%20b" },
+  { "uri": "https://app.example/callback#fragment", "entry": null },
+  { "uri": "https://user@app.example/callback", "entry": null },
+  { "uri": "http://app.example/callback", "entry": null },
+  { "uri": "https://localhost:8443/cb", "entry": "loopback" },
+  { "uri": "https://bücher.example/cb", "entry": "https://xn--bcher-kva.example/cb", "monorepoRefuses": true },
+  { "uri": "https://[2001:db8::1]/cb", "entry": "https://[2001:db8::1]/cb", "monorepoRefuses": true },
+  { "uri": "https://app.example/a/../cb", "entry": "https://app.example/cb" },
+  { "uri": "https://a.123/cb", "entry": null }
+]

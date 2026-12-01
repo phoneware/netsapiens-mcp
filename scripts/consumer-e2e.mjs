@@ -906,6 +906,31 @@ async function registryLeg(tempDir) {
     if (primaryHealth.accessRegistry !== 'enforced') fail('registry', 'health', `accessRegistry is ${String(primaryHealth.accessRegistry)}; ${describeResponse({ status: 200, json: primaryHealth })}`);
     pass('registry', 'health reports accessRegistry enforced');
 
+    // R1: the refusal is observable at the report endpoint, not only on the sign-in page.
+    const reportMark = reg.reports.length;
+    const blocked = await registrySignIn(primary, 'ns-alice', 'https://ai.example.test/OAuth/Callback');
+    if (blocked.status !== 403 || blocked.code !== undefined) fail('registry', 'R1 blocked redirect report', `status ${blocked.status}`);
+    for (let i = 0; i < 40 && reg.reports.length === reportMark; i++) await delay(25);
+    const reports = reg.reports.slice(reportMark);
+    const expectedReport = { version: 1, connector: 'netsapiens-mcp', platform: fake.origin, tenant: 'example.com', entry: 'https://ai.example.test/OAuth/Callback', count: 1 };
+    if (reports.length !== 1 || JSON.stringify(reports[0]) !== JSON.stringify(expectedReport)) {
+      fail('registry', 'R1 blocked redirect report', `expected one report, got ${JSON.stringify(reports)}`);
+    }
+    pass('registry', 'R1 blocked redirect produces exactly one report');
+
+    const afterR1 = reg.reports.length;
+    const approved = await registrySignIn(primary, 'ns-alice');
+    if (approved.status !== 302 || approved.code === undefined) fail('registry', 'R2 approved redirect', `status ${approved.status}`);
+    await delay(100);
+    if (reg.reports.length !== afterR1) fail('registry', 'R2 approved redirect', 'unexpected report');
+    pass('registry', 'R2 approved redirect produces no report');
+
+    const notEnrolled = await registrySignIn(primary, 'ns-zed');
+    if (notEnrolled.status !== 403 || notEnrolled.code !== undefined) fail('registry', 'R3 unenrolled tenant', `status ${notEnrolled.status}`);
+    await delay(100);
+    if (reg.reports.length !== afterR1) fail('registry', 'R3 unenrolled tenant', 'unexpected report');
+    pass('registry', 'R3 unenrolled tenant produces no report');
+
     // Rows 1 to 3: who may sign in, and from which AI app. A refused sign-in makes one identity read and issues no code.
     await signInRefusedWithNsCheck(fake, 'domain not enrolled: 403 with no code', primary, 'ns-zed', REGISTRY_APP_REDIRECT, 403, COPY_NOT_ENABLED);
     await signInRefusedWithNsCheck(fake, 'user not on the list: 403 with no code', primary, 'ns-mallory', REGISTRY_APP_REDIRECT, 403, COPY_NOT_ENABLED);

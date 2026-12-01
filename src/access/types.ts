@@ -63,6 +63,7 @@ export interface AccessEvaluateOptions {
 
 export interface AccessEnforcer {
   evaluate(identity: AccessIdentity, options?: AccessEvaluateOptions): Promise<AccessView>;
+  reportBlockedRedirect?(identity: AccessIdentity, redirectUri: string): void;
   /** Undefined when the auth info carries no usable identity, such as a session that predates the registry. */
   identityFromAuthInfo(extra: Readonly<Record<string, unknown>> | undefined): AccessIdentity | undefined;
 }

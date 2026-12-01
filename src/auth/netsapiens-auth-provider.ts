@@ -1212,6 +1212,7 @@ private async admitRegistrySignIn(res: Response, pending: PendingAuthorization, 
   }
   if (!view.policy.allowsRedirect(pending.redirectUri)) {
    logger.info('Access sign-in', { ...logBase, outcome: 'platform_denied', reason: 'redirect_not_approved', revision: view.policy.revision });
+   try { access.reportBlockedRedirect?.(identity, pending.redirectUri); } catch { /* Reporting never changes sign-in. */ }
    sendPage(res, 403, this.renderErrorPage(ACCESS_APP_NOT_APPROVED_COPY, 403));
    return false;
   }

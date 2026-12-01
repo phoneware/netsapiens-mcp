@@ -47,6 +47,7 @@ describe('docs/access-registry.md', () => {
       '## Decision response',
       '## Status handling',
       '## Platforms and redirect URIs',
+      '## Blocked redirect reports',
       '## Effective policy',
       '## Identity',
       '## Caching and fail-closed',

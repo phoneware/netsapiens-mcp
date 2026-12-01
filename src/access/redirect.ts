@@ -55,6 +55,17 @@ export function parsePlatformEntry(entry: string): PlatformEntry | undefined {
 export function isValidPlatformEntry(entry: string): boolean {
   return parsePlatformEntry(entry) !== undefined;
 }
+/** Returns an entry that approves this URI, without its query. */
+export function reportEntryFor(uri: string): string | undefined {
+  const url = parseAbsoluteUri(uri);
+  if (url === undefined) return undefined;
+  if ((url.protocol === 'http:' || url.protocol === 'https:') && LOOPBACK_HOSTNAMES[url.hostname] === true) {
+    return LOOPBACK_ENTRY;
+  }
+  if (url.protocol !== 'https:') return undefined;
+  return `https://${url.host}${url.pathname.replace(/\/+$/, '')}`;
+}
+
 
 export interface RedirectMatcher {
   allows(uri: string): boolean;

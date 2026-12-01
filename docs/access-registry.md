@@ -189,6 +189,26 @@ A redirect URI is permitted when it matches one platform entry under these rules
 
 A platform entry that is not one of the three forms makes the response a contract error, which the client handles as any other registry error.
 
+## Blocked redirect reports
+
+After the registry allows a verified account but its redirect URI is refused, the connector may send:
+
+```http
+POST {registry}/v1/blocked-redirects
+Authorization: Bearer <credential>
+Content-Type: application/json
+
+{"version":1,"connector":"netsapiens-mcp","platform":"https://pbx.example.com","tenant":"examplepractice","entry":"https://ai.example.com/oauth/callback","count":1}
+```
+
+The credential is the same one used for decisions. The body contains no subject, user or token. Session refusals and unverified sign-ins produce no report.
+
+The entry is `loopback` for http or https on `localhost`, `127.0.0.1`, `[::1]` or `::1`. Otherwise it is `https://` followed by the lowercase host, any non-default port, and the path without trailing slashes. Queries are omitted. URIs that no entry can approve, including plain http on another host, userinfo or a fragment, are not reported. An entry is never `*` or a segment entry.
+
+The first refusal is sent immediately. Later refusals for the same tenant and entry are coalesced into at most one request per ten minutes, with a count from 1 to 1000. The request has its own 15-second timeout and is never awaited by sign-in. At most 1000 keys are held in memory.
+
+A 202 means accepted or ignored. A 404, 405 or 501 disables reporting until restart. A 400 drops that key until restart. A 429, 5xx or network error before a response retains the count for the next window. A timeout drops the count because the registry may already have stored it. Counts are lower bounds and are lost on restart.
+
 ## Identity
 
 The client builds the identity the registry keys on from the sign-in:
