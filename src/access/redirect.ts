@@ -49,10 +49,13 @@ export function parsePlatformEntry(entry: string): PlatformEntry | undefined {
   // A registered callback with a query names a different endpoint than a match that ignores the query, so it is refused.
   if (entry.includes('?')) return undefined;
   if (entry.startsWith('segment:')) {
-    const url = parseAbsoluteUri(entry.slice('segment:'.length));
+    const raw = entry.slice('segment:'.length);
+    const rawPath = /^https:\/\/[^/?#]+(\/[^?#]*)?(?:\?|#|$)/i.exec(raw)?.[1];
+    if (rawPath === undefined || /[%*\\]/.test(rawPath) || rawPath.split('/').some((part) => part === '.' || part === '..')) return undefined;
+    const url = parseAbsoluteUri(raw);
     if (url === undefined || url.protocol !== 'https:') return undefined;
     const path = url.pathname.replace(/\/+$/, '');
-    if (path === '' || path.includes('*')) return undefined;
+    if (path === '' || path.includes('%')) return undefined;
     return { kind: 'segment', host: url.host, path };
   }
   const url = parseAbsoluteUri(entry);
@@ -108,8 +111,9 @@ export function buildRedirectMatcher(entries: readonly PlatformEntry[]): Redirec
       const path = candidate.pathname.replace(/\/+$/, '');
       if (httpsEntries.some((entry) => entry.host === candidate.host && entry.path === path)) return true;
       // URL normalizes dot segments. Inspect the raw path to refuse them and percent escapes before matching.
-      const rawPath = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*(\/[^?#]*)?/i.exec(uri)?.[1] ?? '';
-      if (rawPath.includes('%') || rawPath.split('/').some((part) => part === '.' || part === '..')) return false;
+      const rawPath = /^https:\/\/[^/?#]+(\/[^?#]*)?(?:\?|#|$)/i.exec(uri)?.[1];
+      if (rawPath === undefined || rawPath.includes('%') || candidate.pathname.includes('%') ||
+          rawPath.split('/').some((part) => part === '.' || part === '..')) return false;
       return segmentEntries.some((entry) => {
         if (entry.host !== candidate.host || !path.startsWith(`${entry.path}/`)) return false;
         const segment = path.slice(entry.path.length + 1);

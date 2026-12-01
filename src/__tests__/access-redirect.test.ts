@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildRedirectMatcher, isValidPlatformEntry, parsePlatformEntry } from '../access/redirect.js';
+import { parsePlatformEntry as parsePlatformEntry320 } from './fixtures/redirect-3.2.0.js';
 
 /** A matcher over the given registry entries. Every entry must be valid, or the test setup is wrong. */
 function matcher(...entries: string[]) {
@@ -142,7 +143,10 @@ describe('segment platform entries', () => {
     expect(segment.allows(`https://ai.example.com/connector/${'a'.repeat(129)}`)).toBe(false);
     expect(segment.allows('https://ai.example.com/connector/a_b.~z-9')).toBe(true);
   });
-  it('was refused by the 3.2.0 https-only scheme check', () => {
-    expect(new URL('segment:https://ai.example.com/connector').protocol).not.toBe('https:');
+  it('3.2.0 refuses a segment entry but accepts an ordinary https entry', () => {
+    expect(parsePlatformEntry320('segment:https://ai.example.com/connector')).toBeUndefined();
+    expect(parsePlatformEntry320('https://ai.example.com/connector')).toEqual({
+      kind: 'https', host: 'ai.example.com', path: '/connector',
+    });
   });
 });
