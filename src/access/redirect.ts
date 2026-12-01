@@ -38,15 +38,23 @@ function parseAbsoluteUri(raw: string): URL | undefined {
 export type PlatformEntry =
   | { readonly kind: 'any' }
   | { readonly kind: 'loopback' }
-  | { readonly kind: 'https'; readonly host: string; readonly path: string };
+  | { readonly kind: 'https'; readonly host: string; readonly path: string }
+  | { readonly kind: 'segment'; readonly host: string; readonly path: string };
 
-/** Parses one registry platform entry, or returns undefined when it is none of the three forms. */
+/** Parses one registry platform entry, or returns undefined when it is none of the four forms. */
 export function parsePlatformEntry(entry: string): PlatformEntry | undefined {
   if (typeof entry !== 'string') return undefined;
   if (entry === ANY_ENTRY) return { kind: 'any' };
   if (entry === LOOPBACK_ENTRY) return { kind: 'loopback' };
   // A registered callback with a query names a different endpoint than a match that ignores the query, so it is refused.
   if (entry.includes('?')) return undefined;
+  if (entry.startsWith('segment:')) {
+    const url = parseAbsoluteUri(entry.slice('segment:'.length));
+    if (url === undefined || url.protocol !== 'https:') return undefined;
+    const path = url.pathname.replace(/\/+$/, '');
+    if (path === '' || path.includes('*')) return undefined;
+    return { kind: 'segment', host: url.host, path };
+  }
   const url = parseAbsoluteUri(entry);
   if (url === undefined || url.protocol !== 'https:') return undefined;
   return { kind: 'https', host: url.host, path: url.pathname.replace(/\/+$/, '') };
@@ -76,12 +84,14 @@ export interface RedirectMatcher {
  * - "*" accepts any valid URI.
  * - "loopback" accepts http or https on localhost, 127.0.0.1, [::1] or ::1, on any port and path.
  * - An https entry accepts an https URI with the same host and the same trailing-slash-normalized path.
+ * - A segment entry accepts the same host and port, its fixed path and exactly one additional safe path segment.
  * A query on the candidate is ignored, as it is in the monorepo policy.
  */
 export function buildRedirectMatcher(entries: readonly PlatformEntry[]): RedirectMatcher {
   const acceptsAny = entries.some((entry) => entry.kind === 'any');
   const acceptsLoopback = entries.some((entry) => entry.kind === 'loopback');
   const httpsEntries = entries.filter((entry): entry is Extract<PlatformEntry, { kind: 'https' }> => entry.kind === 'https');
+  const segmentEntries = entries.filter((entry): entry is Extract<PlatformEntry, { kind: 'segment' }> => entry.kind === 'segment');
   return {
     allows(uri: string): boolean {
       const candidate = parseAbsoluteUri(uri);
@@ -96,7 +106,15 @@ export function buildRedirectMatcher(entries: readonly PlatformEntry[]): Redirec
       }
       if (candidate.protocol !== 'https:') return false;
       const path = candidate.pathname.replace(/\/+$/, '');
-      return httpsEntries.some((entry) => entry.host === candidate.host && entry.path === path);
+      if (httpsEntries.some((entry) => entry.host === candidate.host && entry.path === path)) return true;
+      // URL normalizes dot segments. Inspect the raw path to refuse them and percent escapes before matching.
+      const rawPath = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*(\/[^?#]*)?/i.exec(uri)?.[1] ?? '';
+      if (rawPath.includes('%') || rawPath.split('/').some((part) => part === '.' || part === '..')) return false;
+      return segmentEntries.some((entry) => {
+        if (entry.host !== candidate.host || !path.startsWith(`${entry.path}/`)) return false;
+        const segment = path.slice(entry.path.length + 1);
+        return segment !== '.' && segment !== '..' && /^[A-Za-z0-9._~-]{1,128}$/.test(segment);
+      });
     },
   };
 }

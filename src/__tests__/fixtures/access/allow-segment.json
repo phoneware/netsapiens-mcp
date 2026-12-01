@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "decision": "allow",
+  "revision": "segment-1",
+  "ttlSeconds": 60,
+  "policy": {
+    "tools": { "allow": ["@curated"], "deny": ["@destructive"] },
+    "access": "read",
+    "content": {
+      "call_recording": "deny",
+      "transcript": "deny",
+      "voicemail": "deny",
+      "sms_text": "deny",
+      "ai_summary": "deny",
+      "fax_page": "deny"
+    },
+    "unclassifiedOutput": "deny",
+    "platforms": ["segment:https://ai.example.com/connector"]
+  }
+}

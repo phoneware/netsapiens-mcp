@@ -66,6 +66,31 @@ A registry answers `200` with a JSON body for every authoritative decision, allo
 }
 ```
 
+An allow can also approve one additional path segment:
+
+```json
+{
+  "version": 1,
+  "decision": "allow",
+  "revision": "segment-1",
+  "ttlSeconds": 60,
+  "policy": {
+    "tools": { "allow": ["@curated"], "deny": ["@destructive"] },
+    "access": "read",
+    "content": {
+      "call_recording": "deny",
+      "transcript": "deny",
+      "voicemail": "deny",
+      "sms_text": "deny",
+      "ai_summary": "deny",
+      "fax_page": "deny"
+    },
+    "unclassifiedOutput": "deny",
+    "platforms": ["segment:https://ai.example.com/connector"]
+  }
+}
+```
+
 A deny carries a reason:
 
 ```json
@@ -135,7 +160,7 @@ A registry that adds a restriction this contract does not define must name it in
 | `access` | `read` or `write`. |
 | `content` | An object with all six kinds: `call_recording`, `transcript`, `voicemail`, `sms_text`, `ai_summary` and `fax_page`. Each is `deny`, `strip` or `allow`. A missing kind is a contract error. |
 | `unclassifiedOutput` | `deny` or `allow`. |
-| `platforms` | An array of at most 512 entries, each an https URI without userinfo, fragment or query; the word `loopback`; or `*`. See Platforms and redirect URIs. |
+| `platforms` | An array of at most 512 entries: an https URI, a `segment:` https URI, `loopback`, or `*`. See Platforms and redirect URIs. |
 
 ## Parsing entry points
 
@@ -185,9 +210,10 @@ A redirect URI is permitted when it matches one platform entry under these rules
 - The URI has no userinfo, no fragment, and no whitespace, control character or backslash.
 - `loopback` permits `http` or `https` on the hosts `localhost`, `127.0.0.1`, `[::1]` or `::1`, on any port and any path.
 - An https entry permits an `https` URI with the same host and port, and the same path once trailing slashes are removed from both. A query on the redirect URI is ignored.
+- A `segment:` entry such as `segment:https://ai.example.com/connector` permits an https URI on the same host and port with the fixed path followed by exactly one segment. After trailing slashes are removed, that segment must contain 1 to 128 characters from `A-Z`, `a-z`, `0-9`, `.`, `_`, `~` or `-`, and cannot be `.` or `..`. Percent escapes in the path are refused. A query on the redirect URI is ignored. The entry itself must have a nonempty path, no `*`, no query, and the lowercase `segment:` prefix.
 - `*` permits any valid URI.
 
-A platform entry that is not one of the three forms makes the response a contract error, which the client handles as any other registry error.
+A platform entry that is not one of the four forms makes the response a contract error, which the client handles as any other registry error.
 
 ## Blocked redirect reports
 
@@ -358,4 +384,6 @@ For a profile set up as described above, and only for the accounts and domains t
 
 ## Versioning
 
-This is version 1. A change that adds a restriction must either ship as a new version or name the restriction in `critical`, so an older client fails closed on it. A change that adds a member which does not restrict access may ship within version 1.
+This is version 1. A change that adds a restriction through a member must either ship as a new version or name the restriction in `critical`, so an older client fails closed on it. A change that adds a member which does not restrict access may ship within version 1.
+
+A new platform entry form may ship within version 1 because a client that predates it refuses the whole response. A registry must not send a form to a client that predates it: that client uses its last known good decision and then becomes unavailable.

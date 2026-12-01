@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildRedirectMatcher, isValidPlatformEntry, parsePlatformEntry } from '../access/redirect.js';
 
@@ -92,7 +93,7 @@ describe('star', () => {
 });
 
 describe('platform entry forms', () => {
-  it('parses the three forms', () => {
+  it('parses the existing forms', () => {
     expect(parsePlatformEntry('loopback')).toEqual({ kind: 'loopback' });
     expect(parsePlatformEntry('*')).toEqual({ kind: 'any' });
     expect(parsePlatformEntry('https://AI.example.com/cb/')).toEqual({
@@ -119,5 +120,29 @@ describe('platform entry forms', () => {
       expect(isValidPlatformEntry(entry), JSON.stringify(entry)).toBe(false);
     }
     expect(isValidPlatformEntry(5 as unknown as string)).toBe(false);
+  });
+});
+
+describe('segment platform entries', () => {
+  const vectors = JSON.parse(readFileSync(new URL('./fixtures/access/segment-entries.json', import.meta.url), 'utf8')) as {
+    entries: Array<{ entry: string; parsed: unknown }>;
+    matches: Array<{ uri: string; allowed: boolean }>;
+  };
+  for (const { entry, parsed } of vectors.entries) {
+    it(`parses ${entry}`, () => expect(parsePlatformEntry(entry)).toEqual(parsed ?? undefined));
+  }
+  for (const { uri, allowed } of vectors.matches) {
+    it(`${allowed ? 'admits' : 'refuses'} ${uri}`, () => {
+      expect(matcher('segment:https://ai.example.com/connector').allows(uri)).toBe(allowed);
+    });
+  }
+  it('enforces segment length and character limits', () => {
+    const segment = matcher('segment:https://ai.example.com/connector');
+    expect(segment.allows(`https://ai.example.com/connector/${'a'.repeat(128)}`)).toBe(true);
+    expect(segment.allows(`https://ai.example.com/connector/${'a'.repeat(129)}`)).toBe(false);
+    expect(segment.allows('https://ai.example.com/connector/a_b.~z-9')).toBe(true);
+  });
+  it('was refused by the 3.2.0 https-only scheme check', () => {
+    expect(new URL('segment:https://ai.example.com/connector').protocol).not.toBe('https:');
   });
 });

@@ -1,0 +1,28 @@
+{
+  "entries": [
+    { "entry": "segment:https://AI.example.com:443/connector/", "parsed": { "kind": "segment", "host": "ai.example.com", "path": "/connector" } },
+    { "entry": "segment:https://ai.example.com", "parsed": null },
+    { "entry": "segment:https://ai.example.com/", "parsed": null },
+    { "entry": "segment:https://ai.example.com/connector/*", "parsed": null },
+    { "entry": "segment:https://ai.example.com/connector?x=1", "parsed": null },
+    { "entry": "SEGMENT:https://ai.example.com/connector", "parsed": null },
+    { "entry": "segment:http://ai.example.com/connector", "parsed": null }
+  ],
+  "matches": [
+    { "uri": "https://ai.example.com/connector/abc123", "allowed": true },
+    { "uri": "https://ai.example.com/connector/abc123/", "allowed": true },
+    { "uri": "https://ai.example.com/connector/abc123?x=1", "allowed": true },
+    { "uri": "https://AI.EXAMPLE.COM/connector/abc123", "allowed": true },
+    { "uri": "https://other.example.com/connector/abc123", "allowed": false },
+    { "uri": "https://ai.example.com:8443/connector/abc123", "allowed": false },
+    { "uri": "https://ai.example.com/connector", "allowed": false },
+    { "uri": "https://ai.example.com/connector/abc/def", "allowed": false },
+    { "uri": "https://ai.example.com/connector//abc", "allowed": false },
+    { "uri": "https://ai.example.com/connector/.", "allowed": false },
+    { "uri": "https://ai.example.com/connector/..", "allowed": false },
+    { "uri": "https://ai.example.com/connector/%61bc", "allowed": false },
+    { "uri": "https://ai.example.com/Connector/abc123", "allowed": false },
+    { "uri": "https://user@ai.example.com/connector/abc123", "allowed": false },
+    { "uri": "https://ai.example.com/connector/abc123#fragment", "allowed": false }
+  ]
+}

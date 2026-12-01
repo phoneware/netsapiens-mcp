@@ -45,7 +45,7 @@ export interface AccessPolicyV1 {
   /** All six kinds are required. */
   readonly content: Readonly<Record<ContentKind, ContentAction>>;
   readonly unclassifiedOutput: UnclassifiedOutput;
-  /** An https URI without userinfo, fragment or query, or "loopback", or "*". */
+  /** An https URI, a segment:https URI, "loopback", or "*"; URIs have no userinfo, fragment or query. */
   readonly platforms: readonly string[];
 }
 
@@ -97,7 +97,7 @@ const patternListSchema = z
 const platformSchema = z
   .string()
   .max(MAX_PLATFORM_LENGTH, `platform entries are at most ${MAX_PLATFORM_LENGTH} characters`)
-  .refine(isValidPlatformEntry, 'platform must be an https URI without userinfo, fragment or query, or "loopback", or "*"');
+  .refine(isValidPlatformEntry, 'platform must be an https URI, a segment:https URI, "loopback", or "*"');
 
 const actionSchema = z.enum(['deny', 'strip', 'allow']);
 

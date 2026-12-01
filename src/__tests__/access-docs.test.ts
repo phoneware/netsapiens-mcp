@@ -8,7 +8,7 @@ const docPath = path.join(repoRoot, 'docs/access-registry.md');
 const fixturesDir = path.join(repoRoot, 'src/__tests__/fixtures/access');
 const doc = readFileSync(docPath, 'utf8');
 const fixtures = readdirSync(fixturesDir)
-  .filter((file) => file.endsWith('.json'))
+  .filter((file) => file.endsWith('.json') && file !== 'segment-entries.json')
   .sort();
 
 describe('docs/access-registry.md', () => {
