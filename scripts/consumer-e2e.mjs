@@ -842,6 +842,7 @@ async function registryLeg(tempDir) {
       'ns-ivan': nsRecord('ivan', 'example.com'),
       'ns-lukas': nsRecord('lukas', 'example.com'),
       'ns-mallory': nsRecord('mallory', 'example.com'),
+      'ns-segment': nsRecord('segment', 'example.com'),
       'ns-zed': nsRecord('zed', 'unenrolled.example'),
       'ns-confirmdeny': nsRecord('confirmdeny', 'example.com'),
       'ns-confirmallow': nsRecord('confirmallow', 'example.com'),
@@ -887,6 +888,7 @@ async function registryLeg(tempDir) {
   reg.setDecision('example.com', 'henry@example.com', decide('henry-1', { platforms: ['*'] }));
   reg.setDecision('example.com', 'ivan@example.com', decide('ivan-1', { content: { call_recording: 'deny' }, platforms: [REGISTRY_APP_REDIRECT] }));
   reg.setDecision('example.com', 'lukas@example.com', decide('lukas-1', { platforms: [REGISTRY_APP_REDIRECT] }));
+  reg.setDecision('example.com', 'segment@example.com', decide('segment-1', { platforms: ['segment:https://ai.example.com/connector'] }));
   reg.setDecision('example.com', 'mallory@example.com', denyDecision({ reason: 'subject_not_enabled', revision: 'mallory-1', ttlSeconds: REGISTRY_TTL_SECONDS }));
   reg.setDecision('partner-deny.example', 'alice@example.com', denyDecision({ reason: 'foreign_access_denied', revision: 'partner-deny-1', ttlSeconds: REGISTRY_TTL_SECONDS }));
   reg.setDecision('partner-content.example', 'alice@example.com', decide('partner-content-1', { content: { call_recording: 'deny' } }));
@@ -905,6 +907,51 @@ async function registryLeg(tempDir) {
     const primaryHealth = await (await fetch(`${primary.base}/health`)).json();
     if (primaryHealth.accessRegistry !== 'enforced') fail('registry', 'health', `accessRegistry is ${String(primaryHealth.accessRegistry)}; ${describeResponse({ status: 200, json: primaryHealth })}`);
     pass('registry', 'health reports accessRegistry enforced');
+
+    // R1: the refusal is observable at the report endpoint, not only on the sign-in page.
+    const reportMark = reg.reports.length;
+    const blocked = await registrySignIn(primary, 'ns-alice', 'https://ai.example.test/OAuth/Callback');
+    if (blocked.status !== 403 || blocked.code !== undefined) fail('registry', 'R1 blocked redirect report', `status ${blocked.status}`);
+    for (let i = 0; i < 40 && reg.reports.length === reportMark; i++) await delay(25);
+    const reports = reg.reports.slice(reportMark);
+    const expectedReport = { version: 1, connector: 'netsapiens-mcp', platform: fake.origin, tenant: 'example.com', entry: 'https://ai.example.test/OAuth/Callback', count: 1 };
+    if (reports.length !== 1 || JSON.stringify(reports[0]) !== JSON.stringify(expectedReport)) {
+      fail('registry', 'R1 blocked redirect report', `expected one report, got ${JSON.stringify(reports)}`);
+    }
+    pass('registry', 'R1 blocked redirect produces exactly one report');
+
+    const afterR1 = reg.reports.length;
+    const approved = await registrySignIn(primary, 'ns-alice');
+    if (approved.status !== 302 || approved.code === undefined) fail('registry', 'R2 approved redirect', `status ${approved.status}`);
+    await delay(100);
+    if (reg.reports.length !== afterR1) fail('registry', 'R2 approved redirect', 'unexpected report');
+    pass('registry', 'R2 approved redirect produces no report');
+
+    const notEnrolled = await registrySignIn(primary, 'ns-zed');
+    if (notEnrolled.status !== 403 || notEnrolled.code !== undefined) fail('registry', 'R3 unenrolled tenant', `status ${notEnrolled.status}`);
+    await delay(100);
+    if (reg.reports.length !== afterR1) fail('registry', 'R3 unenrolled tenant', 'unexpected report');
+    pass('registry', 'R3 unenrolled tenant produces no report');
+
+    // R4: a segment entry admits one segment and reports each out-of-scope redirect.
+    const segmentMark = reg.reports.length;
+    const segmentApproved = await registrySignIn(primary, 'ns-segment', 'https://ai.example.com/connector/abc123');
+    if (segmentApproved.status !== 302 || segmentApproved.code === undefined) fail('registry', 'R4 segment approved', `status ${segmentApproved.status}`);
+    const refusedEntries = ['https://ai.example.com/connector/abc/def', 'https://other.example.com/connector/abc123'];
+    for (const entry of refusedEntries) {
+      const result = await registrySignIn(primary, 'ns-segment', entry);
+      if (result.status !== 403 || result.code !== undefined) fail('registry', `R4 segment refusal ${entry}`, `status ${result.status}`);
+    }
+    for (let i = 0; i < 40 && reg.reports.length < segmentMark + 2; i++) await delay(25);
+    const segmentReports = reg.reports.slice(segmentMark);
+    const expectedSegmentReports = refusedEntries.map((entry) => ({
+      version: 1, connector: 'netsapiens-mcp', platform: fake.origin, tenant: 'example.com', entry, count: 1,
+    }));
+    if (segmentReports.length !== 2 || expectedSegmentReports.some((expected) =>
+      segmentReports.filter((report) => JSON.stringify(report) === JSON.stringify(expected)).length !== 1)) {
+      fail('registry', 'R4 segment reports', `expected one per refusal, got ${JSON.stringify(segmentReports)}`);
+    }
+    pass('registry', 'R4 segment entry admits one segment and reports both refusals');
 
     // Rows 1 to 3: who may sign in, and from which AI app. A refused sign-in makes one identity read and issues no code.
     await signInRefusedWithNsCheck(fake, 'domain not enrolled: 403 with no code', primary, 'ns-zed', REGISTRY_APP_REDIRECT, 403, COPY_NOT_ENABLED);

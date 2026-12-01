@@ -8,6 +8,7 @@ import type { EnabledAccessRegistryConfig } from './config.js';
 import type { AccessPolicyV1 } from './contract.js';
 import { normalizeIdentity } from './identity.js';
 import { getToolCatalogView } from './groups.js';
+import { createBlockedRedirectReporter } from './report.js';
 import { compilePolicy, type CompiledPolicy } from './policy.js';
 import {
   createAccessRegistryClient,
@@ -83,6 +84,9 @@ function unavailable(cause: AccessUnavailableCause): AccessUnavailableView {
 export function createAccessEnforcer(config: EnabledAccessRegistryConfig, deps: AccessEnforcerDeps = {}): CausedAccessEnforcer {
   const client = deps.client ?? createAccessRegistryClient(config, deps);
   const catalog = deps.catalog ?? getToolCatalogView();
+  const reportBlockedRedirect = 'report' in client && typeof client.report === 'function'
+    ? createBlockedRedirectReporter(client as Pick<RegistryClient, 'report'>)
+    : undefined;
   const compiled = new Map<string, CompiledEntry>();
 
   /** Compiles a policy once per revision. Throws AccessPolicyError when the policy cannot be enforced as written. */
@@ -149,5 +153,5 @@ export function createAccessEnforcer(config: EnabledAccessRegistryConfig, deps: 
     }
   }
 
-  return { evaluate, identityFromAuthInfo };
+  return { evaluate, identityFromAuthInfo, reportBlockedRedirect };
 }

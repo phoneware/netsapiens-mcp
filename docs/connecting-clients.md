@@ -25,7 +25,7 @@ Use this table to fill the `platforms` list of an [access registry](access-regis
 | Claude | claude.ai on the web, Claude Desktop, Claude mobile, Cowork | `https://claude.ai/api/mcp/auth_callback` | Claude authentication |
 | Claude | Claude Code | `http://localhost:<port>/callback`, on a port Claude Code picks at sign-in. Approve as `loopback`. | Claude Code MCP |
 | Claude | Claude API MCP connector, Agent SDK | None from Anthropic. Your application runs the OAuth flow, so approve the redirect URI it uses, if you approve that application. | Claude API MCP connector, Agent SDK MCP |
-| ChatGPT | Plugins, custom MCP server | `https://chatgpt.com/connector/oauth/{callback_id}`. OpenAI does not define `callback_id`, so approve the exact value the connection's management page shows. | OpenAI plugin authentication |
+| ChatGPT | Plugins, custom MCP server | Approve the exact `https://chatgpt.com/connector/oauth/{callback_id}` value shown by the connection's management page, or `segment:https://chatgpt.com/connector/oauth` for every connection with connector 3.3.0 or newer. OpenAI does not define `callback_id`. | OpenAI plugin authentication |
 | ChatGPT | Responses API | None from OpenAI. Your application runs the OAuth flow. | OpenAI Responses API MCP guide |
 | ChatGPT desktop app, Codex IDE extension | Add server, then Authenticate | Not documented | Codex MCP |
 | OpenAI Codex CLI | `codex mcp login` | `http://127.0.0.1/callback/<callback_id>`, with the listening port inserted at sign-in. Approve as `loopback`. | Codex MCP |
@@ -44,6 +44,7 @@ Notes on the table:
 
 - `loopback` covers `http` or `https` on `localhost`, `127.0.0.1`, `[::1]` and `::1`, on any port and any path.
 - An `https` entry matches the same host, port and path. Trailing slashes and any query string are ignored.
+- `segment:https://chatgpt.com/connector/oauth` requires connector 3.3.0 or newer. It approves every ChatGPT connection, including one created in another organization's workspace. An allowed person who signs in through such a connection gives that workspace a session on their account. Approving an exact connection avoids that exposure.
 - This server compares a redirect URI exactly with the one the client registered. The exception is a loopback callback: a client that registered a loopback callback can also sign in from a different port on the same path and query.
 - A value marked "not documented" cannot be approved from the vendor's documentation. Leave that client out of a restricted registry until its redirect URI is known.
 
@@ -159,7 +160,7 @@ On a Business workspace, admins and owners create and publish the connection. On
 
 Install the plugin, start a new conversation, type @ in the prompt box, and select the plugin. OpenAI's help article says you do not need to turn on Developer Mode first.
 
-ChatGPT sends the callback-ID redirect URI listed in the table. Copy the exact value the connection's management page shows into your registry. OpenAI's documentation says its stable redirect URI, `https://chatgpt.com/connector_platform_oauth_redirect`, applies only to servers that advertise issuer identification and return `iss`. This server does neither.
+ChatGPT sends the callback-ID redirect URI listed in the table. Copy the exact value the connection's management page shows into your registry, or use the segment entry described above for every connection. OpenAI's documentation says its stable redirect URI, `https://chatgpt.com/connector_platform_oauth_redirect`, applies only to servers that advertise issuer identification and return `iss`. This server does neither.
 
 Refresh tokens: OpenAI asks providers to list `offline_access` in `scopes_supported`, so that ChatGPT can request a refresh token. This server does not advertise scopes. The help article says that without `offline_access`, ChatGPT "may lose access after the original authorization expires" and users "may need to reauthenticate." Test a connection after its first access token expires before relying on it.
 

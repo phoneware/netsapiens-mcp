@@ -240,7 +240,7 @@ describe('registry decision parser', () => {
 
 describe('wire fixtures', () => {
   const files = readdirSync(FIXTURES)
-    .filter((file) => file.endsWith('.json'))
+    .filter((file) => file.endsWith('.json') && file !== 'segment-entries.json')
     .sort();
 
   it('ships the fixtures the documentation quotes', () => {
@@ -261,6 +261,13 @@ describe('wire fixtures', () => {
       }
     });
   }
+
+  it('accepts a segment decision from registry text', () => {
+    expect(parseRegistryDecisionText(readFileSync(`${FIXTURES}allow-segment.json`, 'utf8'))).toMatchObject({
+      ok: true,
+      decision: { policy: { platforms: ['segment:https://ai.example.com/connector'] } },
+    });
+  });
 
   it('parses allow.json and deny.json to the values the tests use', () => {
     expect(parseRegistryDecision(readFileSync(`${FIXTURES}allow.json`, 'utf8'))).toEqual({

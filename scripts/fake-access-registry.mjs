@@ -94,8 +94,10 @@ export async function startFakeAccessRegistry(options = {}) {
     allowAll: options.allowAll ?? false,
     decisions: new Map(),
     faults: new Map(),
+    reportStatus: options.reportStatus ?? 202,
   };
   const requests = [];
+  const reports = [];
   const pending = new Set();
 
   const server = http.createServer((req, res) => {
@@ -113,6 +115,19 @@ export async function startFakeAccessRegistry(options = {}) {
       entry.status = status;
       send(res, status, headers, body);
     };
+
+    if (url.pathname === '/v1/blocked-redirects') {
+      if (req.method !== 'POST') return finish('method_not_allowed', 405, {}, '');
+      entry.authorized = state.bearer === null || req.headers.authorization === `Bearer ${state.bearer}`;
+      if (!entry.authorized) return finish('unauthorized', 401, {}, '');
+      let body = '';
+      for await (const chunk of req) {
+        body += chunk;
+        if (body.length > 4096) return finish('oversize', 413, {}, '');
+      }
+      try { reports.push(JSON.parse(body)); } catch { return finish('bad_request', 400, {}, ''); }
+      return finish('report', state.reportStatus, {}, '');
+    }
 
     if (url.pathname !== DECISION_PATH) {
       return finish('not_found', 404, { 'Content-Type': 'application/json' }, JSON.stringify({ error: 'not_found' }));
@@ -214,6 +229,8 @@ export async function startFakeAccessRegistry(options = {}) {
     url: origin,
     /** Every request in arrival order, with the outcome the registry gave it. */
     requests,
+    reports,
+    setReportStatus(status) { state.reportStatus = status; },
     /** Sets the answer for a (tenant, subject) pair. A subject of "*" sets the tenant default. */
     setDecision(tenant, subject, spec) {
       state.decisions.set(keyOf(tenant, subject), spec);

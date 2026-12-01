@@ -125,9 +125,21 @@ const wallNowMs: Clock = () => Date.now();
 /** The fetch shape the HTTP transport uses. Tests inject their own. */
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
+export interface BlockedRedirectReport {
+  readonly version: 1;
+  readonly connector: string;
+  readonly platform: string;
+  readonly tenant: string;
+  readonly entry: string;
+  readonly count: number;
+}
+export type FetchReport = (body: BlockedRedirectReport, signal: AbortSignal) => Promise<number>;
+
+
 export interface RegistryClientOptions {
   readonly connector: string;
   readonly fetchDecision: FetchDecision;
+  readonly fetchReport?: FetchReport;
   /** Monotonic milliseconds. Defaults to performance.now. */
   readonly now?: Clock;
   /** Wall-clock milliseconds since the epoch. Defaults to Date.now. It can raise an age, never lower one. */
@@ -209,6 +221,7 @@ class LruCache<V> {
 export class RegistryClient {
   private readonly connector: string;
   private readonly fetchDecision: FetchDecision;
+  private readonly fetchReport?: FetchReport;
   private readonly clock: Clock;
   private readonly wallClock: Clock;
   private readonly timeoutMs: number;
@@ -227,6 +240,7 @@ export class RegistryClient {
     }
     this.connector = options.connector;
     this.fetchDecision = options.fetchDecision;
+    this.fetchReport = options.fetchReport;
     this.clock = options.now ?? monotonicNowMs;
     this.wallClock = options.wallNow ?? wallNowMs;
     this.timeoutMs = timeoutMs;
@@ -234,6 +248,12 @@ export class RegistryClient {
     this.cache = new LruCache<CacheEntry>(maxEntries);
     this.lastWarning = new LruCache<number>(maxEntries);
   }
+
+  report(body: Omit<BlockedRedirectReport, 'version' | 'connector'>, signal: AbortSignal): Promise<number> {
+    if (this.fetchReport === undefined) return Promise.resolve(501);
+    return this.fetchReport({ version: 1, connector: this.connector, ...body }, signal);
+  }
+
 
   /** Answers held in the cache. For diagnostics and tests. */
   get cacheSize(): number {
@@ -263,7 +283,7 @@ export class RegistryClient {
     const entry = this.cache.get(id);
     const age = entry === undefined ? undefined : ageOf(entry, this.readClocks());
     if (entry !== undefined && age !== undefined && age < entry.freshForMs) {
-      this.report(key, id, 'debug', { source: 'fresh', decision: entry.decision, ageMs: age });
+      this.logOutcome(key, id, 'debug', { source: 'fresh', decision: entry.decision, ageMs: age });
       return { source: 'fresh', decision: entry.decision };
     }
     let pending = this.inflight.get(id);
@@ -286,7 +306,7 @@ export class RegistryClient {
     if (judged.ok) {
       this.cache.set(id, judged.entry);
       const source: RegistrySource = previous === undefined ? 'fresh' : 'revalidated';
-      this.report(key, id, 'info', {
+      this.logOutcome(key, id, 'info', {
         source,
         decision: judged.entry.decision,
         httpStatus: judged.httpStatus,
@@ -298,7 +318,7 @@ export class RegistryClient {
     const now = this.readClocks();
     const ageMs = previous === undefined ? undefined : ageOf(previous, now);
     if (previous !== undefined && ageMs !== undefined && ageMs < this.maxStaleMs) {
-      this.report(key, id, 'warn', {
+      this.logOutcome(key, id, 'warn', {
         source: 'lkg',
         decision: previous.decision,
         errorClass: judged.errorClass,
@@ -309,7 +329,7 @@ export class RegistryClient {
       return { source: 'lkg', decision: previous.decision, errorClass: judged.errorClass };
     }
     if (previous !== undefined) this.cache.delete(id);
-    this.report(key, id, 'warn', {
+    this.logOutcome(key, id, 'warn', {
       source: 'unavailable',
       errorClass: judged.errorClass,
       httpStatus: judged.httpStatus,
@@ -340,7 +360,7 @@ export class RegistryClient {
   }
 
   /** Writes the "Access registry" event. Warnings are limited to one per key per minute. */
-  private report(key: RegistryKey, id: string, level: 'debug' | 'info' | 'warn', outcome: Outcome): void {
+  private logOutcome(key: RegistryKey, id: string, level: 'debug' | 'info' | 'warn', outcome: Outcome): void {
     let effective = level;
     if (level === 'warn') {
       const at = this.clock();
@@ -394,6 +414,10 @@ export interface HttpFetchOptions {
  * Every response is mapped to a RegistryResponse. A 200 body leaves as text for the client to parse; no other body is kept.
  */
 export function createHttpFetchDecision(options: HttpFetchOptions): FetchDecision {
+  return createHttpTransport(options).decision;
+}
+
+function createHttpTransport(options: HttpFetchOptions): { decision: FetchDecision; report: FetchReport } {
   let baseEnd = options.baseUrl.length;
   while (baseEnd > 0 && options.baseUrl.charCodeAt(baseEnd - 1) === 47) baseEnd--;
   const baseUrl = options.baseUrl.slice(0, baseEnd);
@@ -404,7 +428,7 @@ export function createHttpFetchDecision(options: HttpFetchOptions): FetchDecisio
     wallNow: options.wallNow ?? wallNowMs,
     timeoutMs: options.timeoutMs ?? DEFAULT_ACCESS_REGISTRY_TIMEOUT_MS,
   });
-  return async ({ key, ifNoneMatch, signal }) => {
+  const decision: FetchDecision = async ({ key, ifNoneMatch, signal }) => {
     let token: string | undefined;
     try {
       token = await credential.current();
@@ -425,6 +449,17 @@ export function createHttpFetchDecision(options: HttpFetchOptions): FetchDecisio
     if (token !== undefined && result.kind === 'failure' && result.errorClass === 'auth') credential.rejected(token);
     return result;
   };
+  const report: FetchReport = async (body, signal) => {
+    const token = await credential.current();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token !== undefined) headers.Authorization = `Bearer ${token}`;
+    const response = await fetchFn(`${baseUrl}/v1/blocked-redirects`, {
+      method: 'POST', headers, redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), body: JSON.stringify(body),
+    });
+    await discard(response);
+    return response.status;
+  };
+  return { decision, report };
 }
 
 /** Replacements for the parts an enabled configuration would otherwise build. Tests and embedders use these. */
@@ -445,18 +480,14 @@ export function createAccessRegistryClient(
   config: EnabledAccessRegistryConfig,
   deps: AccessRegistryClientDeps = {},
 ): RegistryClient {
+  const transport = createHttpTransport({
+    baseUrl: config.baseUrl, auth: config.auth, fetch: deps.fetch, metadataUrl: deps.metadataUrl,
+    wallNow: deps.wallNow, timeoutMs: config.timeoutMs,
+  });
   return new RegistryClient({
     connector: config.connector,
-    fetchDecision:
-      deps.fetchDecision ??
-      createHttpFetchDecision({
-        baseUrl: config.baseUrl,
-        auth: config.auth,
-        fetch: deps.fetch,
-        metadataUrl: deps.metadataUrl,
-        wallNow: deps.wallNow,
-        timeoutMs: config.timeoutMs,
-      }),
+    fetchDecision: deps.fetchDecision ?? transport.decision,
+    fetchReport: deps.fetchDecision === undefined ? transport.report : undefined,
     now: deps.now,
     wallNow: deps.wallNow,
     timeoutMs: config.timeoutMs,

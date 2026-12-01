@@ -86,6 +86,33 @@ afterEach(async () => {
 });
 
 describe('registry sign-in (E1)', () => {
+  it('reports only a verified sign-in refused for its redirect, never session refusals', async () => {
+    const report = vi.fn();
+    const h = await startHarness({ wrapAccess: (access) => ({ ...access, reportBlockedRedirect: report }) });
+    h.registry.set(SUBJECT, allow());
+    const tokens = await signInFull(h.app, h.fake.origin, 'tok-alice', REDIRECT);
+    expect(report).not.toHaveBeenCalled();
+    h.registry.set(SUBJECT, allow({ platforms: [OTHER_REDIRECT] }, 'session-redirect'));
+    h.clock.advance(61_000);
+    await refreshGrant(h.app, tokens.clientId, tokens.refreshToken).expect(400);
+    expect(report).not.toHaveBeenCalled();
+    h.registry.set(SUBJECT, { decision: 'deny', reason: 'subject_not_enabled' });
+    h.clock.advance(61_000);
+    expect((await attemptLogin(h, 'tok-alice')).status).toBe(403);
+    expect(report).not.toHaveBeenCalled();
+    h.registry.response = { kind: 'failure', errorClass: 'network' };
+    h.clock.advance(700_000);
+    expect((await attemptLogin(h, 'tok-alice')).status).toBe(503);
+    expect((await attemptLogin(h, API_KEY)).status).toBe(403);
+    expect(report).not.toHaveBeenCalled();
+    h.registry.response = undefined;
+    h.registry.set(SUBJECT, allow({ platforms: [OTHER_REDIRECT] }, 'rev-report'));
+    h.clock.advance(700_000);
+    expect((await attemptLogin(h, 'tok-alice')).status).toBe(403);
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report.mock.calls[0][1]).toBe(REDIRECT);
+  });
+
   it('lets an enrolled user on an approved redirect get a code', async () => {
     const h = await startHarness();
     h.registry.set(SUBJECT, allow());

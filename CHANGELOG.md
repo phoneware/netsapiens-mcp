@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 3.3.0
+
+### Added
+
+- Blocked redirect reports: when an access registry is configured and a signed-in person's AI app is refused because its sign-in return address is not allowed, the connector sends a coalesced report to the registry without blocking sign-in. The report includes no person, token or full address beyond the normalized entry. Reporting stops if the registry does not support it. See `docs/access-registry.md`, "Blocked redirect reports".
+- `segment:` platform entries permit one extra path segment after a fixed path, with at most one trailing slash and a literal host. See `docs/access-registry.md`, "Platforms and redirect URIs".
+
+### Changed
+
+- Compatibility: connector 3.2.0 and earlier registry-enabled versions refuse a registry decision containing a `segment:` entry as an invalid contract. They continue serving their last decision for up to the stale limit, then close sign-in. A registry must not send `segment:` entries to a connector older than 3.3.0.
+
 ## 3.2.0
 
 ### Added
