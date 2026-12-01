@@ -123,9 +123,10 @@ describe('blocked redirect reports', () => {
     const now = Date.now();
     const payload = Buffer.from(JSON.stringify({ exp: Math.floor(now / 1000) + 3600 })).toString('base64url');
     const token = `header.${payload}.signature`;
+    const isMetadata = (url: string): boolean => new URL(url).hostname === 'metadata.test';
     const fetch = vi.fn(async (url: string) => {
-      if (url.startsWith('http://metadata.test')) {
-        if (fetch.mock.calls.filter(([u]) => u.startsWith('http://metadata.test')).length > 1) throw new Error('metadata unavailable');
+      if (isMetadata(url)) {
+        if (fetch.mock.calls.filter(([u]) => isMetadata(u)).length > 1) throw new Error('metadata unavailable');
         return new Response(token);
       }
       if (url.endsWith('/v1/blocked-redirects')) return new Response('', { status: 403 });
@@ -136,7 +137,7 @@ describe('blocked redirect reports', () => {
     expect((await client.decide(query)).decision?.decision).toBe('allow');
     expect(await client.report({ platform: identity.platform, tenant: identity.tenant, entry: 'loopback', count: 1 }, new AbortController().signal)).toBe(403);
     expect((await client.decide({ ...query, tenant: 'another' })).decision?.decision).toBe('allow');
-    expect(fetch.mock.calls.filter(([url]) => url.startsWith('http://metadata.test'))).toHaveLength(1);
+    expect(fetch.mock.calls.filter(([url]) => isMetadata(url))).toHaveLength(1);
   });
 
   it('aborts a hanging HTTP report so a child exits', async () => {
