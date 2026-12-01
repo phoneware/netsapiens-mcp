@@ -454,9 +454,8 @@ function createHttpTransport(options: HttpFetchOptions): { decision: FetchDecisi
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token !== undefined) headers.Authorization = `Bearer ${token}`;
     const response = await fetchFn(`${baseUrl}/v1/blocked-redirects`, {
-      method: 'POST', headers, redirect: 'manual', signal, body: JSON.stringify(body),
+      method: 'POST', headers, redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), body: JSON.stringify(body),
     });
-    if (token !== undefined && (response.status === 401 || response.status === 403)) credential.rejected(token);
     await discard(response);
     return response.status;
   };
