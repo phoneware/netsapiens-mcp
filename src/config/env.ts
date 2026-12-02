@@ -45,6 +45,7 @@ export const ENV_VARS: readonly EnvVar[] = [
  { name: 'MCP_READ_ONLY', transports: ['http', 'stdio'], required: false, default: 'false', effect: 'Disable modifying tools.' },
  { name: 'MCP_DISCLOSURE_REVIEW', transports: ['http', 'stdio'], required: false, default: 'off', effect: 'off preserves tool output; withhold removes unreviewed data; shadow also sends eligible text to TypeSafe without releasing it; enforce refuses startup until a measured profile is approved.' },
  { name: 'MCP_TYPESAFE_API_KEY', transports: ['http', 'stdio'], required: false, default: null, effect: 'TypeSafe bearer key, required only for shadow.' },
+ { name: 'MCP_TYPESAFE_APPROVED_KEY_SHA256', transports: ['http', 'stdio'], required: false, default: null, effect: 'Shadow requires the SHA-256 digest of the exact API key covered by the BAA and zero data retention attestations; a match does not verify those claims.' },
  { name: 'MCP_TYPESAFE_ORG_ID', transports: ['http', 'stdio'], required: false, default: null, effect: 'TypeSafe key organization identifier, required only for shadow; retained as an operator attestation and not sent in the request.' },
  { name: 'MCP_TYPESAFE_MODEL', transports: ['http', 'stdio'], required: false, default: null, effect: 'Pinned jev-x.y.z model, required only for shadow.' },
  { name: 'MCP_TYPESAFE_BAA_SIGNED', transports: ['http', 'stdio'], required: false, default: null, effect: 'Shadow requires true after the operator independently verifies a signed BAA for the key organization.' },

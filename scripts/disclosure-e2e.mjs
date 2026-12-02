@@ -2,6 +2,7 @@
 // Exercises the installed package with real MCP client/server transports and loopback-only upstreams.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -27,17 +28,24 @@ async function listen(handler) {
 }
 const originalFetch = globalThis.fetch;
 let providerRequests = 0;
+let writes = 0;
 const observed = [];
 try {
  const upstream = await listen((req, res) => {
+  if (req.method !== 'GET') writes++;
   res.setHeader('content-type', 'application/json');
   if (req.url.includes('error.test')) {
    res.statusCode = 500;
    res.end(JSON.stringify({ message: 'SECRET-error' }));
   } else if (req.url.includes('voicemails')) {
-   res.end(JSON.stringify({ filename: 'meta-filename', transcription: 'SECRET-voicemail', owner: 'meta-owner' }));
+   const transcription = req.url.includes('malformed') ? '{"text":"SECRET-truncated","speaker":"meta-speaker"' : 'SECRET-voicemail';
+   res.end(JSON.stringify({ filename: 'meta-filename', transcription, owner: 'meta-owner' }));
   } else {
-   res.end(JSON.stringify([{ 'call-orig-caller-id': 'meta-caller', 'transcription-text': 'SECRET-transcript', 'call-id': 'meta-id' }]));
+   res.end(JSON.stringify([{
+    'call-orig-caller-id': 'meta-caller', 'call-intelligence-summary': 'SECRET-transcript', 'call-id': 'meta-id',
+    metadata: { 'call-intelligence-summary': 'SECRET-unreviewed' },
+    diagnostics: { error: 'meta-error', 'call-intelligence-summary': 'SECRET-failure' },
+   }]));
   }
  });
  const provider = await listen((req, res) => {
@@ -58,6 +66,7 @@ try {
  };
  Object.assign(process.env, {
   MCP_TYPESAFE_API_KEY: 'fake-key', MCP_TYPESAFE_ORG_ID: 'fake-org', MCP_TYPESAFE_MODEL: 'jev-1.2.3',
+  MCP_TYPESAFE_APPROVED_KEY_SHA256: createHash('sha256').update('fake-key').digest('hex'),
   MCP_TYPESAFE_BAA_SIGNED: 'true', MCP_TYPESAFE_ZDR_ENABLED: 'true', MCP_TYPESAFE_TIMEOUT_MS: '1000',
  });
  async function connect(mode) {
@@ -101,9 +110,30 @@ try {
  assert.match(JSON.stringify(observed), /SECRET-transcript/);
  assert.match(JSON.stringify(observed), /SECRET-voicemail/);
  assert.doesNotMatch(JSON.stringify(observed), /meta-/);
- for (const [mode, expected] of [['enforce', /measured profile/], ['shadow', /MCP_TYPESAFE_API_KEY/]]) {
+ assert.doesNotMatch(JSON.stringify(observed), /SECRET-unreviewed|SECRET-failure/);
+ await shadow.callTool({ name: 'read_voicemail', arguments: { voicemail_id: 'vm-malformed.wav', folder: 'new' } });
+ assert.equal(providerRequests, 3);
+ process.env.MCP_CONFIRM_DESTRUCTIVE = 'true';
+ process.env.MCP_CONFIRM_FALLBACK = 'allow';
+ await assert.rejects(withhold.callTool({ name: 'end_call', arguments: { call_id: 'SECRET-call' } }), /cannot be safely confirmed/);
+ await assert.rejects(withhold.callTool({ name: 'call_api', arguments: { tool_name: 'end_call', args: { call_id: 'SECRET-call' } } }), /cannot be safely confirmed/);
+ await assert.rejects(withhold.callTool({ name: 'place_call', arguments: { to: 'SECRET-destination' } }), /cannot be safely confirmed/);
+ await assert.rejects(withhold.callTool({ name: 'call_api', arguments: { tool_name: 'v1_address_delete', args: { address_id: 'SECRET-id', domain: 'example.com', address_name: 'SECRET-address' } } }), /cannot be safely confirmed/);
+ process.env.MCP_CONFIRM_DESTRUCTIVE = 'false';
+ await assert.rejects(withhold.callTool({ name: 'find_and_call', arguments: { query: 'SECRET-name', confirm: true } }), /hidden match/);
+ await assert.rejects(withhold.callTool({ name: 'deprovision_user', arguments: { user: 'SECRET-user' } }), /reviewable plan/);
+ assert.equal(writes, 0);
+ for (const [mode, expected, extra] of [
+  ['enforce', /measured profile/, {}],
+  ['shadow', /MCP_TYPESAFE_API_KEY/, {}],
+  ['shadow', /APPROVED_KEY_SHA256/, {
+   MCP_TYPESAFE_API_KEY: 'rotated-key', MCP_TYPESAFE_ORG_ID: 'fake-org', MCP_TYPESAFE_MODEL: 'jev-1.2.3',
+   MCP_TYPESAFE_BAA_SIGNED: 'true', MCP_TYPESAFE_ZDR_ENABLED: 'true',
+   MCP_TYPESAFE_APPROVED_KEY_SHA256: createHash('sha256').update('fake-key').digest('hex'),
+  }],
+ ]) {
   const child = spawn(process.execPath, [`${packageDir}/build/index.js`], {
-   env: { PATH: process.env.PATH, HOME: process.env.HOME, NETSAPIENS_API_URL: upstream, NETSAPIENS_API_TOKEN: 'fake-token', MCP_DISCLOSURE_REVIEW: mode },
+   env: { PATH: process.env.PATH, HOME: process.env.HOME, NETSAPIENS_API_URL: upstream, NETSAPIENS_API_TOKEN: 'fake-token', MCP_DISCLOSURE_REVIEW: mode, ...extra },
    stdio: ['ignore', 'ignore', 'pipe'],
   });
   let stderr = '';

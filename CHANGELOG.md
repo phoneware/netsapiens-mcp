@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - Optional disclosure review with deny-by-default output and a shadow-only TypeSafe measurement path. Both are off by default. Shadow requires a pinned model, key, organization and operator attestation of a signed BAA and zero data retention. No model verdict releases data. Enforce mode refuses startup until a measured profile is approved.
+- Protected mode refuses actions whose selected targets or destructive confirmations cannot be reviewed without exposing withheld data. Shadow requires a key digest attestation and does not log per-category scores.
 
 ## 3.3.0
 

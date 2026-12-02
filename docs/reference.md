@@ -91,7 +91,9 @@ Set `MCP_ACCESS_REGISTRY_URL` and a registry decides, for each signed-in person,
 
 `MCP_DISCLOSURE_REVIEW` defaults to `off`. In `withhold`, every role receives only selected server-generated metadata and withheld counts. Unreviewed fields, errors, non-JSON text, media and URLs are withheld. Existing access policies still apply.
 
-`shadow` keeps the same output and sends eligible content text to TypeSafe for measurement. Before enabling it with customer data, independently verify that the key's organization has a signed BAA and zero data retention, then attest with `MCP_TYPESAFE_BAA_SIGNED=true` and `MCP_TYPESAFE_ZDR_ENABLED=true`. The connector cannot verify either condition or the key's organization. Shadow also requires the key, organization identifier and an exact model version. The organization identifier is an operator record, not a request parameter. Provider scores never authorize disclosure.
+Protected mode refuses `find_and_call` because its selected match is withheld. It also refuses non-dry-run `deprovision_user` and `deprovision_call_queue` because their targets depend on hidden plans. Dry runs remain available when destructive tools are enabled, with their data withheld. When `MCP_CONFIRM_DESTRUCTIVE=true`, protected mode refuses write and unclassified actions rather than exposing arguments in a confirmation or accepting an incomplete one. Off-mode confirmation behavior is unchanged.
+
+`shadow` keeps the same output and sends eligible content text to TypeSafe for measurement. Before enabling it with customer data, independently verify that the key's organization has a signed BAA and zero data retention, then attest with `MCP_TYPESAFE_BAA_SIGNED=true` and `MCP_TYPESAFE_ZDR_ENABLED=true`. Set `MCP_TYPESAFE_APPROVED_KEY_SHA256` to the SHA-256 digest of the exact key covered by those attestations. A changed key is refused until its digest is updated. The connector verifies the digest match, not the BAA, retention setting, or key's organization. Shadow also requires the key, organization identifier and an exact model version. The organization identifier is an operator record, not a request parameter. Provider scores never authorize disclosure and category scores are not logged.
 
 `enforce` refuses startup because no measured profile has been approved. This gate does not track information accumulated across a session and does not establish HIPAA de-identification. Role-specific disclosure settings are not available.
 
@@ -138,6 +140,7 @@ Set `MCP_ACCESS_REGISTRY_URL` and a registry decides, for each signed-in person,
 | `MCP_READ_ONLY` | http, stdio | No | `false` | Disable modifying tools. |
 | `MCP_DISCLOSURE_REVIEW` | http, stdio | No | `off` | off preserves tool output; withhold removes unreviewed data; shadow also sends eligible text to TypeSafe without releasing it; enforce refuses startup until a measured profile is approved. |
 | `MCP_TYPESAFE_API_KEY` | http, stdio | No | None | TypeSafe bearer key, required only for shadow. |
+| `MCP_TYPESAFE_APPROVED_KEY_SHA256` | http, stdio | No | None | Shadow requires the SHA-256 digest of the exact API key covered by the BAA and zero data retention attestations; a match does not verify those claims. |
 | `MCP_TYPESAFE_ORG_ID` | http, stdio | No | None | TypeSafe key organization identifier, required only for shadow; retained as an operator attestation and not sent in the request. |
 | `MCP_TYPESAFE_MODEL` | http, stdio | No | None | Pinned jev-x.y.z model, required only for shadow. |
 | `MCP_TYPESAFE_BAA_SIGNED` | http, stdio | No | None | Shadow requires true after the operator independently verifies a signed BAA for the key organization. |

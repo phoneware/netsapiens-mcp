@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createJevClient, JevClientError } from '../jev-client.js';
 import { logger } from '../utils/logger.js';
 import { projectDisclosure } from './scrub.js';
@@ -24,12 +25,17 @@ export function readDisclosureConfig(env: NodeJS.ProcessEnv = process.env): Disc
  if (mode === 'withhold') return { mode };
  if (mode === 'enforce') throw new Error('ConfigError: disclosure enforcement requires an approved measured profile; none is available');
  if (mode !== 'shadow') throw new Error('ConfigError: MCP_DISCLOSURE_REVIEW must be off, withhold, shadow or enforce');
- const apiKey = env.MCP_TYPESAFE_API_KEY?.trim();
+ const apiKey = env.MCP_TYPESAFE_API_KEY;
  const orgId = env.MCP_TYPESAFE_ORG_ID?.trim();
  const model = env.MCP_TYPESAFE_MODEL?.trim();
- if (!apiKey || !orgId || !model) throw new Error('ConfigError: shadow requires MCP_TYPESAFE_API_KEY, MCP_TYPESAFE_ORG_ID and MCP_TYPESAFE_MODEL');
+ if (!apiKey || !apiKey.trim() || !orgId || !model) throw new Error('ConfigError: shadow requires MCP_TYPESAFE_API_KEY, MCP_TYPESAFE_ORG_ID and MCP_TYPESAFE_MODEL');
  if (env.MCP_TYPESAFE_BAA_SIGNED !== 'true' || env.MCP_TYPESAFE_ZDR_ENABLED !== 'true') {
   throw new Error('ConfigError: shadow requires MCP_TYPESAFE_BAA_SIGNED=true and MCP_TYPESAFE_ZDR_ENABLED=true after independent verification for the key organization');
+ }
+ const approvedKey = env.MCP_TYPESAFE_APPROVED_KEY_SHA256;
+ if (!approvedKey || !/^[a-f0-9]{64}$/i.test(approvedKey) ||
+     createHash('sha256').update(apiKey, 'utf8').digest('hex') !== approvedKey.toLowerCase()) {
+  throw new Error('ConfigError: MCP_TYPESAFE_APPROVED_KEY_SHA256 must match the exact shadow API key');
  }
  if (!/^jev-\d+\.\d+\.\d+$/.test(model)) throw new Error('ConfigError: MCP_TYPESAFE_MODEL must be a pinned jev-x.y.z version');
  const rawTimeout = env.MCP_TYPESAFE_TIMEOUT_MS ?? '5000';
@@ -79,7 +85,6 @@ async function reviewCandidates(
 ): Promise<void> {
  const client = createJevClient({ apiKey: config.apiKey, timeoutMs: config.timeoutMs, fetch: fetchFn });
  const deadline = Date.now() + config.timeoutMs * 3;
- const histograms: Record<string, number[]> = Object.fromEntries(Object.keys(QUESTIONS).map((name) => [name, Array<number>(10).fill(0)]));
  let reviewed = 0;
  let failed = 0;
  let skipped = 0;
@@ -93,25 +98,21 @@ async function reviewCandidates(
   try {
    if (Date.now() + config.timeoutMs > deadline) { skipped++; continue; }
    const request = { model: config.model, state: { source: 'One call, voicemail or message record from a business phone system.', content }, questions: QUESTIONS };
-   let answer;
    try {
-    answer = await client.evaluate(request);
+    await client.evaluate(request);
    } catch (error) {
     if (!(error instanceof JevClientError) || error.code !== 'http' ||
         (error.httpStatus !== 429 && error.httpStatus !== 529) || Date.now() + config.timeoutMs > deadline) throw error;
-    answer = await client.evaluate(request);
+    await client.evaluate(request);
    }
    reviewed++;
-   for (const [name, score] of Object.entries(answer.answers)) {
-    histograms[name][Math.min(9, Math.floor(score.noul * 10))]++;
-   }
   } catch {
    failed++;
   } finally {
    release();
   }
  }
- logger.info('Disclosure shadow review', { mode: 'shadow', reviewed, failed, skipped, histograms });
+ logger.info('Disclosure shadow review', { mode: 'shadow', reviewed, failed, skipped });
 }
 
 interface TextBlock { type: 'text'; text: string }
