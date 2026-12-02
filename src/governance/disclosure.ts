@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { scryptSync, timingSafeEqual } from 'node:crypto';
 import { createJevClient, JevClientError } from '../jev-client.js';
 import { logger } from '../utils/logger.js';
 import { projectDisclosure } from './scrub.js';
@@ -18,6 +18,27 @@ export type DisclosureConfig =
  | { mode: 'withhold' }
  | { mode: 'shadow'; apiKey: string; orgId: string; model: string; timeoutMs: number };
 
+// Configuration is loaded at startup and consulted by sessions and health.
+// Cache only the last successfully verified exact tuple so repeated reads do
+// not perform a costly KDF, while any changed input is verified again.
+let verifiedAttestation: { key: string; salt: string; verifier: string } | undefined;
+
+function verifyApprovedKey(key: string, salt: string, verifier: string): void {
+ if (verifiedAttestation?.key === key && verifiedAttestation.salt === salt && verifiedAttestation.verifier === verifier) return;
+ let actual: Buffer;
+ try {
+  actual = scryptSync(key, Buffer.from(salt, 'hex'), 32, { N: 32768, r: 8, p: 3, maxmem: 67108864 });
+ } catch {
+  throw new Error('ConfigError: unable to compute the shadow key verifier');
+ }
+ const expected = Buffer.from(verifier, 'hex');
+ const matches = timingSafeEqual(actual, expected);
+ actual.fill(0);
+ expected.fill(0);
+ if (!matches) throw new Error('ConfigError: shadow key verifier does not match the exact API key');
+ verifiedAttestation = { key, salt, verifier };
+}
+
 /** No environment value supplied to an error is echoed, including a secret. */
 export function readDisclosureConfig(env: NodeJS.ProcessEnv = process.env): DisclosureConfig {
  const mode = env.MCP_DISCLOSURE_REVIEW ?? 'off';
@@ -32,16 +53,17 @@ export function readDisclosureConfig(env: NodeJS.ProcessEnv = process.env): Disc
  if (env.MCP_TYPESAFE_BAA_SIGNED !== 'true' || env.MCP_TYPESAFE_ZDR_ENABLED !== 'true') {
   throw new Error('ConfigError: shadow requires MCP_TYPESAFE_BAA_SIGNED=true and MCP_TYPESAFE_ZDR_ENABLED=true after independent verification for the key organization');
  }
- const approvedKey = env.MCP_TYPESAFE_APPROVED_KEY_SHA256;
- if (!approvedKey || !/^[a-f0-9]{64}$/i.test(approvedKey) ||
-     createHash('sha256').update(apiKey, 'utf8').digest('hex') !== approvedKey.toLowerCase()) {
-  throw new Error('ConfigError: MCP_TYPESAFE_APPROVED_KEY_SHA256 must match the exact shadow API key');
+ const salt = env.MCP_TYPESAFE_APPROVED_KEY_SALT_HEX;
+ const verifier = env.MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX;
+ if (!salt || !/^[a-f0-9]{32}$/.test(salt) || !verifier || !/^[a-f0-9]{64}$/.test(verifier)) {
+  throw new Error('ConfigError: shadow requires a 16-byte lowercase hex salt and a 32-byte lowercase hex scrypt verifier');
  }
  if (!/^jev-\d+\.\d+\.\d+$/.test(model)) throw new Error('ConfigError: MCP_TYPESAFE_MODEL must be a pinned jev-x.y.z version');
  const rawTimeout = env.MCP_TYPESAFE_TIMEOUT_MS ?? '5000';
  if (!/^\d+$/.test(rawTimeout) || Number(rawTimeout) < 1 || Number(rawTimeout) > 5000) {
   throw new Error('ConfigError: MCP_TYPESAFE_TIMEOUT_MS must be an integer from 1 to 5000');
  }
+ verifyApprovedKey(apiKey, salt, verifier);
  return { mode, apiKey, orgId, model, timeoutMs: Number(rawTimeout) };
 }
 

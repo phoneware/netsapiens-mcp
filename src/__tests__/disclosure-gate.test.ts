@@ -1,5 +1,5 @@
 import { createServer, type RequestListener, type Server as HttpServer } from 'node:http';
-import { createHash } from 'node:crypto';
+import { scryptSync } from 'node:crypto';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -15,10 +15,15 @@ import { allowView, createFakeEnforcer } from './support/fake-access-enforcer.js
 import type { AccessPolicyV1 } from '../access/contract.js';
 import type { OutputDeclaration } from '../governance/types.js';
 
+const testSalt = '00112233445566778899aabbccddeeff';
+const testVerifier = (key: string, salt = testSalt) =>
+ scryptSync(key, Buffer.from(salt, 'hex'), 32, { N: 32768, r: 8, p: 3, maxmem: 67108864 }).toString('hex');
+
 const shadowEnv = {
  MCP_DISCLOSURE_REVIEW: 'shadow',
  MCP_TYPESAFE_API_KEY: 'fake-key',
- MCP_TYPESAFE_APPROVED_KEY_SHA256: createHash('sha256').update('fake-key').digest('hex'),
+ MCP_TYPESAFE_APPROVED_KEY_SALT_HEX: testSalt,
+ MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX: testVerifier('fake-key'),
  MCP_TYPESAFE_ORG_ID: 'fake-org',
  MCP_TYPESAFE_MODEL: 'jev-1.2.3',
  MCP_TYPESAFE_BAA_SIGNED: 'true',
@@ -80,15 +85,38 @@ describe('disclosure review', () => {
   expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_ORG_ID: '' })).toThrow(/ORG_ID/);
   expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_BAA_SIGNED: 'false' })).toThrow(/BAA/);
   expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_ZDR_ENABLED: 'false' })).toThrow(/ZDR/);
-  expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_APPROVED_KEY_SHA256: '' })).toThrow(/APPROVED_KEY_SHA256/);
-  expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_API_KEY: 'rotated-key' })).toThrow(/APPROVED_KEY_SHA256/);
+  expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_APPROVED_KEY_SALT_HEX: '' })).toThrow(/salt/);
+  expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX: '' })).toThrow(/verifier/);
+  expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_API_KEY: 'rotated-key' })).toThrow(/verifier/);
   expect(readDisclosureConfig({
    ...shadowEnv, MCP_TYPESAFE_API_KEY: 'rotated-key',
-   MCP_TYPESAFE_APPROVED_KEY_SHA256: createHash('sha256').update('rotated-key').digest('hex'),
+   MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX: testVerifier('rotated-key'),
   }).mode).toBe('shadow');
-  expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_API_KEY: ' fake-key ' })).toThrow(/APPROVED_KEY_SHA256/);
+  expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_API_KEY: ' fake-key ' })).toThrow(/verifier/);
   expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_MODEL: 'jev-latest' })).toThrow(/pinned/);
   expect(() => readDisclosureConfig({ MCP_DISCLOSURE_REVIEW: 'unknown' })).toThrow(/MCP_DISCLOSURE_REVIEW/);
+ });
+
+ it.each(['00', '0'.repeat(31), '0'.repeat(33), 'g'.repeat(32), 'A'.repeat(32)])(
+  'rejects malformed salt %s', (salt) => {
+   expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_APPROVED_KEY_SALT_HEX: salt })).toThrow(/salt/);
+  },
+ );
+
+ it.each(['00', '0'.repeat(63), '0'.repeat(65), 'g'.repeat(64), 'A'.repeat(64)])(
+  'rejects malformed verifier %s', (verifier) => {
+   expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX: verifier })).toThrow(/verifier/);
+  },
+ );
+
+ it('revalidates changed salts and accepts valid encodings without claiming randomness', () => {
+  const zeroSalt = '0'.repeat(32);
+  expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_APPROVED_KEY_SALT_HEX: zeroSalt })).toThrow(/verifier/);
+  expect(readDisclosureConfig({
+   ...shadowEnv, MCP_TYPESAFE_APPROVED_KEY_SALT_HEX: zeroSalt,
+   MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX: testVerifier('fake-key', zeroSalt),
+  }).mode).toBe('shadow');
+  expect(readDisclosureConfig({ ...shadowEnv, MCP_DISCLOSURE_REVIEW: 'off', MCP_TYPESAFE_APPROVED_KEY_SALT_HEX: 'bad' })).toEqual({ mode: 'off' });
  });
 
  it('projects actual MCP tool responses and sends only classified text to a local fake in shadow', async () => {

@@ -2,7 +2,7 @@
 // Exercises the installed package with real MCP client/server transports and loopback-only upstreams.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { scryptSync } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -28,6 +28,8 @@ async function listen(handler) {
 }
 const originalFetch = globalThis.fetch;
 let providerRequests = 0;
+const testSalt = '00112233445566778899aabbccddeeff';
+const testVerifier = scryptSync('fake-key', Buffer.from(testSalt, 'hex'), 32, { N: 32768, r: 8, p: 3, maxmem: 67108864 }).toString('hex');
 let writes = 0;
 const observed = [];
 try {
@@ -74,7 +76,7 @@ try {
  };
  Object.assign(process.env, {
   MCP_TYPESAFE_API_KEY: 'fake-key', MCP_TYPESAFE_ORG_ID: 'fake-org', MCP_TYPESAFE_MODEL: 'jev-1.2.3',
-  MCP_TYPESAFE_APPROVED_KEY_SHA256: createHash('sha256').update('fake-key').digest('hex'),
+  MCP_TYPESAFE_APPROVED_KEY_SALT_HEX: testSalt, MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX: testVerifier,
   MCP_TYPESAFE_BAA_SIGNED: 'true', MCP_TYPESAFE_ZDR_ENABLED: 'true', MCP_TYPESAFE_TIMEOUT_MS: '1000',
  });
  async function connect(mode) {
@@ -142,10 +144,10 @@ try {
  for (const [mode, expected, extra] of [
   ['enforce', /measured profile/, {}],
   ['shadow', /MCP_TYPESAFE_API_KEY/, {}],
-  ['shadow', /APPROVED_KEY_SHA256/, {
+  ['shadow', /verifier/, {
    MCP_TYPESAFE_API_KEY: 'rotated-key', MCP_TYPESAFE_ORG_ID: 'fake-org', MCP_TYPESAFE_MODEL: 'jev-1.2.3',
    MCP_TYPESAFE_BAA_SIGNED: 'true', MCP_TYPESAFE_ZDR_ENABLED: 'true',
-   MCP_TYPESAFE_APPROVED_KEY_SHA256: createHash('sha256').update('fake-key').digest('hex'),
+   MCP_TYPESAFE_APPROVED_KEY_SALT_HEX: testSalt, MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX: testVerifier,
   }],
  ]) {
   const child = spawn(process.execPath, [`${packageDir}/build/index.js`], {
