@@ -13,6 +13,7 @@ import type {
   InternalAxiosRequestConfig,
 } from 'axios';
 import { logger } from './utils/logger.js';
+import { disclosureEnabled } from './governance/disclosure.js';
 import { OAuthManager } from './oauth-manager.js';
 import { expandPathTemplate, pathParameterRefusal, pathRefusalMessage, V2_BASE_PATH } from './netsapiens/request-path.js';
 import type {
@@ -190,7 +191,7 @@ export class NetSapiensClient {
     logger.info('NetSapiens API request', {
       method: cfg?.method?.toUpperCase(),
       status: res.status,
-      ...describeRequest(cfg),
+      ...(disclosureEnabled() ? {} : describeRequest(cfg)),
     });
     return res;
   }
@@ -216,10 +217,8 @@ export class NetSapiensClient {
 
     logger.warn('NetSapiens API request', {
       method: err.config?.method?.toUpperCase(),
-      url: err.config?.url,
+      ...(disclosureEnabled() ? {} : { url: err.config?.url, ...describeRequest(err.config) }),
       status,
-      error: nsMessage,
-      ...describeRequest(err.config),
     });
     return Promise.reject(error);
   }

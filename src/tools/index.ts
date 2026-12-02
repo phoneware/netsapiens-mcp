@@ -25,6 +25,7 @@ import { createGuardedClient, createOperationGate, OperationRefusedError, type F
 import type { AccessEnforcer, AccessIdentity } from '../access/types.js';
 import { ALLOW_ALL, type CompiledPolicy } from '../access/policy.js';
 import type { ContentKind } from '../governance/types.js';
+import { disclosureEnabled, protectToolResult, readDisclosureConfig } from '../governance/disclosure.js';
 
 function multipartAlternative(toolName: string): string {
  if (/greeting/.test(toolName)) {
@@ -1037,46 +1038,29 @@ export async function handleToolCall(
    secretsScrubbed += projection.secrets;
   }
 
-  let ok = true;
-  let errorMessage: string | undefined;
-  if (result === null || result === undefined) {
-   ok = false;
-   errorMessage = `Tool '${toolName}' is not registered`;
-  } else if (parsedResult && typeof parsedResult === 'object') {
-   if (parsedResult.success === false) {
-    ok = false;
-    errorMessage = parsedResult.error ? String(parsedResult.error) : 'Request failed';
-   } else if (parsedResult.ok === false && parsedResult.error) {
-    ok = false;
-    errorMessage = String(parsedResult.error);
-   } else if (parsedResult.error && typeof parsedResult.error === 'string' && !parsedResult.success) {
-    ok = false;
-    errorMessage = String(parsedResult.error);
-   }
-  }
+  const ok = result !== null && result !== undefined && !(
+   parsedResult && (
+    parsedResult.success === false ||
+    (parsedResult.ok === false && parsedResult.error) ||
+    (typeof parsedResult.error === 'string' && !parsedResult.success)
+   )
+  );
 
-  const resolvedScope = (typeof parsedResult?.scope === 'string' ? parsedResult.scope : undefined)
-   ?? (CDR_SCOPE_TOOLS[toolName] ? cdrScope(args, userRole) : undefined);
+  const resolvedScope = CDR_SCOPE_TOOLS[toolName] ? cdrScope(args, userRole) : undefined;
 
   const logContext: Record<string, unknown> = {
-   tool: toolName,
-   role: userRole,
-   username: userIdentity,
-   argNames,
+   ...(disclosureEnabled() ? { mode: process.env.MCP_DISCLOSURE_REVIEW } : { tool: toolName, role: userRole, username: userIdentity, argNames }),
    ok,
    durationMs,
   };
-  if (!ok && errorMessage) {
-   logContext.error = errorMessage;
-  }
-  if (resolvedScope !== undefined) {
+  if (!disclosureEnabled() && resolvedScope !== undefined) {
    logContext.scope = resolvedScope;
   }
 
   if (secretsScrubbed > 0) {
    logContext.secretsScrubbed = secretsScrubbed;
   }
-  if (policy !== undefined) logContext.policyRevision = policy.revision;
+  if (!disclosureEnabled() && policy !== undefined) logContext.policyRevision = policy.revision;
   if (enforced) {
    logContext.undeclaredDropped = projection.undeclaredDropped;
    logContext.internalDropped = projection.internalDropped;
@@ -1087,23 +1071,18 @@ export async function handleToolCall(
  } catch (err: unknown) {
   const durationMs = Date.now() - startTime;
   const resolvedScope = CDR_SCOPE_TOOLS[toolName] ? cdrScope(args, userRole) : undefined;
-  const errorMessage = err instanceof McpError ? err.message : (err instanceof Error ? err.message : String(err));
   const logContext: Record<string, unknown> = {
-   tool: toolName,
-   role: userRole,
-   username: userIdentity,
-   argNames,
+   ...(disclosureEnabled() ? { mode: process.env.MCP_DISCLOSURE_REVIEW } : { tool: toolName, role: userRole, username: userIdentity, argNames }),
    ok: false,
-   error: errorMessage,
    durationMs,
   };
-  if (policy !== undefined) logContext.policyRevision = policy.revision;
-  if (err instanceof PolicyRefusedError) logContext.policyDenied = err.reason;
-  if (err instanceof OperationRefusedError) {
+  if (!disclosureEnabled() && policy !== undefined) logContext.policyRevision = policy.revision;
+  if (!disclosureEnabled() && err instanceof PolicyRefusedError) logContext.policyDenied = err.reason;
+  if (!disclosureEnabled() && err instanceof OperationRefusedError) {
    logContext.policyDenied = err.reason;
    logContext.opBlocked = err.operationKey;
   }
-  if (resolvedScope !== undefined) {
+  if (!disclosureEnabled() && resolvedScope !== undefined) {
    logContext.scope = resolvedScope;
   }
   logger.info('Tool call', logContext);
@@ -1217,6 +1196,7 @@ export function registerAllTools(
  availabilityContext?: AvailabilityContext,
  access?: AccessEnforcer,
 ): void {
+ const disclosure = readDisclosureConfig();
  const guardedClient = availabilityContext ? createGuardedClient(client, availabilityContext) : client;
  // Registry mode (E4 to E10). Without an enforcer every request is open, and none of this runs.
  let lastSignature: string | undefined;
@@ -1375,8 +1355,23 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
    if (result === null || result === undefined) {
     throw new McpError(ErrorCode.MethodNotFound, `Unknown tool: ${name}`);
    }
+   if (disclosure.mode !== 'off') {
+    const innerName = name === 'call_api' ? String(callArgs.tool_name ?? '') : name;
+    const curated = (getToolMode() === 'curated' || innerName === 'search_api' || innerName === 'call_api')
+     ? findCuratedTool(innerName, userRole, userIdentity, availabilityContext, scope.kind === 'allow' ? scope.policy : undefined)
+     : undefined;
+    const mapping = buildNameMapping();
+    const registryKey = mapping.exposedToRegistry.get(innerName) ?? innerName;
+    const def = curated ? undefined : toolRegistry.get(registryKey);
+    const declaration = curated?.output ?? projectionDeclaration(undefined, def) ?? resolveGeneratedToolOutput(registryKey);
+    const protectedResult = await protectToolResult(result, innerName, declaration, disclosure);
+    return withStructuredContent(protectedResult);
+   }
    return withStructuredContent(result as { content: Array<{ type: 'text'; text: string }> });
   } catch (error) {
+   if (disclosure.mode !== 'off') {
+    throw new McpError(error instanceof McpError ? error.code : ErrorCode.InternalError, 'Tool request failed.');
+   }
    if (error instanceof McpError) {
     throw error;
    }

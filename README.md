@@ -48,6 +48,7 @@
 - 🔎 **The whole API.** More than 1,300 operations are available through `search_api` and `call_api`.
 - 💾 **Stays signed in.** Sessions live in an encrypted SQLite store and survive restarts. Add Firestore to share them across instances.
 - 🛡️ **Guardrails you control.** Read-only mode, destructive-action confirmation, per-tool disable patterns, and automated secret scrubbing.
+- **Optional disclosure review.** Withhold unreviewed tool output for every role, or measure eligible text in shadow mode without releasing it. Shadow requires a signed BAA and zero data retention for the TypeSafe key organization before using customer data. See the [reference](docs/reference.md#disclosure-review-optional).
 - 📦 **Runs anywhere.** `npx` for a single user, Docker Compose for a team, or import it as a library.
 
 ## 🧭 How it works

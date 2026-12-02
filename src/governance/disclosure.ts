@@ -1,0 +1,159 @@
+import { createJevClient, JevClientError } from '../jev-client.js';
+import { logger } from '../utils/logger.js';
+import { projectDisclosure } from './scrub.js';
+import type { OutputDeclaration } from './types.js';
+
+const QUESTIONS = {
+ direct_identifier: 'Does the text contain a name, phone number, email, street address, or account, member, patient, policy or government identification number?',
+ quasi_identifier: 'Does the text contain a date of birth, age, ZIP code, employer or another detail that narrows a person?',
+ health: 'Does the text contain a medical condition, symptom, treatment, medication, test result or reason for a visit?',
+ legal: 'Does the text concern a legal matter involving a person?',
+ financial: 'Does the text contain debts, an overdue balance, collections, income or credit information?',
+ credential: 'Does the text contain a password, PIN, security code, full card number or full bank account number?',
+} as const;
+
+export type DisclosureConfig =
+ | { mode: 'off' }
+ | { mode: 'withhold' }
+ | { mode: 'shadow'; apiKey: string; orgId: string; model: string; timeoutMs: number };
+
+/** No environment value supplied to an error is echoed, including a secret. */
+export function readDisclosureConfig(env: NodeJS.ProcessEnv = process.env): DisclosureConfig {
+ const mode = env.MCP_DISCLOSURE_REVIEW ?? 'off';
+ if (mode === 'off') return { mode };
+ if (mode === 'withhold') return { mode };
+ if (mode === 'enforce') throw new Error('ConfigError: disclosure enforcement requires an approved measured profile; none is available');
+ if (mode !== 'shadow') throw new Error('ConfigError: MCP_DISCLOSURE_REVIEW must be off, withhold, shadow or enforce');
+ const apiKey = env.MCP_TYPESAFE_API_KEY?.trim();
+ const orgId = env.MCP_TYPESAFE_ORG_ID?.trim();
+ const model = env.MCP_TYPESAFE_MODEL?.trim();
+ if (!apiKey || !orgId || !model) throw new Error('ConfigError: shadow requires MCP_TYPESAFE_API_KEY, MCP_TYPESAFE_ORG_ID and MCP_TYPESAFE_MODEL');
+ if (env.MCP_TYPESAFE_BAA_SIGNED !== 'true' || env.MCP_TYPESAFE_ZDR_ENABLED !== 'true') {
+  throw new Error('ConfigError: shadow requires MCP_TYPESAFE_BAA_SIGNED=true and MCP_TYPESAFE_ZDR_ENABLED=true after independent verification for the key organization');
+ }
+ if (!/^jev-\d+\.\d+\.\d+$/.test(model)) throw new Error('ConfigError: MCP_TYPESAFE_MODEL must be a pinned jev-x.y.z version');
+ const rawTimeout = env.MCP_TYPESAFE_TIMEOUT_MS ?? '5000';
+ if (!/^\d+$/.test(rawTimeout) || Number(rawTimeout) < 1 || Number(rawTimeout) > 5000) {
+  throw new Error('ConfigError: MCP_TYPESAFE_TIMEOUT_MS must be an integer from 1 to 5000');
+ }
+ return { mode, apiKey, orgId, model, timeoutMs: Number(rawTimeout) };
+}
+
+export function disclosureEnabled(): boolean {
+ return (process.env.MCP_DISCLOSURE_REVIEW ?? 'off') !== 'off';
+}
+
+// Across all MCP sessions in this process, no more than four requests are in flight.
+let inFlight = 0;
+const waiters: Array<() => void> = [];
+async function acquire(deadline: number): Promise<(() => void) | undefined> {
+ if (inFlight < 4) {
+  inFlight++;
+ } else {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) return undefined;
+  const withResolvers = Promise as PromiseConstructor & {
+   withResolvers<T>(): { promise: Promise<T>; resolve: (value: T) => void };
+  };
+  const { promise, resolve } = withResolvers.withResolvers<boolean>();
+  const wake = () => { clearTimeout(timer); resolve(true); };
+  const timer = setTimeout(() => {
+   const index = waiters.indexOf(wake);
+   if (index !== -1) waiters.splice(index, 1);
+   resolve(false);
+  }, remaining);
+  waiters.push(wake);
+  if (!await promise) return undefined;
+ }
+ return () => {
+  const next = waiters.shift();
+  if (next) next();
+  else inFlight--;
+ };
+}
+
+async function reviewCandidates(
+ config: Extract<DisclosureConfig, { mode: 'shadow' }>,
+ candidates: Array<Record<string, string>>,
+ fetchFn?: typeof fetch,
+): Promise<void> {
+ const client = createJevClient({ apiKey: config.apiKey, timeoutMs: config.timeoutMs, fetch: fetchFn });
+ const deadline = Date.now() + config.timeoutMs * 3;
+ const histograms: Record<string, number[]> = Object.fromEntries(Object.keys(QUESTIONS).map((name) => [name, Array<number>(10).fill(0)]));
+ let reviewed = 0;
+ let failed = 0;
+ let skipped = 0;
+ for (const content of candidates) {
+  if (Object.values(content).reduce((sum, text) => sum + text.length, 0) > 100_000 || Date.now() + config.timeoutMs > deadline) {
+   skipped++;
+   continue;
+  }
+  const release = await acquire(deadline - config.timeoutMs);
+  if (!release) { skipped++; continue; }
+  try {
+   if (Date.now() + config.timeoutMs > deadline) { skipped++; continue; }
+   const request = { model: config.model, state: { source: 'One call, voicemail or message record from a business phone system.', content }, questions: QUESTIONS };
+   let answer;
+   try {
+    answer = await client.evaluate(request);
+   } catch (error) {
+    if (!(error instanceof JevClientError) || error.code !== 'http' ||
+        (error.httpStatus !== 429 && error.httpStatus !== 529) || Date.now() + config.timeoutMs > deadline) throw error;
+    answer = await client.evaluate(request);
+   }
+   reviewed++;
+   for (const [name, score] of Object.entries(answer.answers)) {
+    histograms[name][Math.min(9, Math.floor(score.noul * 10))]++;
+   }
+  } catch {
+   failed++;
+  } finally {
+   release();
+  }
+ }
+ logger.info('Disclosure shadow review', { mode: 'shadow', reviewed, failed, skipped, histograms });
+}
+
+interface TextBlock { type: 'text'; text: string }
+interface SafeResult { content: TextBlock[]; isError?: boolean }
+
+/** Build a fresh result: preexisting structuredContent, extra blocks and metadata cannot bypass projection. */
+export async function protectToolResult(
+ result: unknown,
+ toolName: string,
+ declaration: OutputDeclaration | undefined,
+ config: Exclude<DisclosureConfig, { mode: 'off' }>,
+ fetchFn?: typeof fetch,
+): Promise<SafeResult> {
+ const object = result !== null && typeof result === 'object' ? result as Record<string, unknown> : undefined;
+ const blocks = object?.content;
+ const first = Array.isArray(blocks) && blocks.length === 1 ? blocks[0] as Record<string, unknown> | undefined : undefined;
+ let payload: unknown;
+ if (first && first.type === 'text' && typeof first.text === 'string') {
+  try { payload = JSON.parse(first.text) as unknown; } catch { /* replaced below */ }
+ }
+ let projected: Record<string, unknown>;
+ if (payload === undefined) {
+  projected = { _withheld: { unclassifiable: 1 } };
+ } else if (toolName === 'search_api' && object?.isError !== true && payload && typeof payload === 'object' && !Array.isArray(payload)) {
+  // search_api constructs these values from the static generated catalog. Its query is echoed separately and withheld.
+  const search = payload as Record<string, unknown>;
+  const matches = Array.isArray(search.matches) ? search.matches.flatMap((match: unknown) => {
+   if (!match || typeof match !== 'object') return [];
+   const item = match as Record<string, unknown>;
+   return typeof item.name === 'string' && typeof item.description === 'string'
+    ? [{ name: item.name, description: item.description }] : [];
+  }) : [];
+  projected = { matches, ...(typeof search.total === 'number' ? { total: search.total } : {}), _withheld: { unreviewed: 1 } };
+ } else {
+  const outcome = projectDisclosure(payload, declaration, config.mode === 'shadow');
+  projected = outcome.projected;
+  if (config.mode === 'shadow' && outcome.candidates.length > 0) {
+   await reviewCandidates(config, outcome.candidates, fetchFn);
+  }
+ }
+ return {
+  content: [{ type: 'text', text: JSON.stringify(projected, null, 2) }],
+  ...(object?.isError === true ? { isError: true } : {}),
+ };
+}

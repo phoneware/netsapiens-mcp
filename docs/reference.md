@@ -87,6 +87,14 @@ Set `MCP_ACCESS_REGISTRY_URL` and a registry decides, for each signed-in person,
 - **Routing and capture are not content.** Live-audio routing (transfers, answering a live call to another party, forwarding rules, dialing a number into a conference, call and queue routing) and capture enablement (switching recording, transcription or sentiment on) are not content operations. Only `access: read` or tool selection controls them.
 - **What it does not do.** It is not HIPAA compliance, de-identification, or PHI or PII redaction. Numbers, names, times, durations, queue and contact data still reach the AI. Fields the connector has not classified are not guaranteed removed; `unclassifiedOutput: deny` is the control for those. Other paths, such as the NetSapiens portal, direct API use and other hosts, are not covered. A request that names no domain follows the caller's own profile.
 
+### Disclosure review (optional)
+
+`MCP_DISCLOSURE_REVIEW` defaults to `off`. In `withhold`, every role receives only selected server-generated metadata and withheld counts. Unreviewed fields, errors, non-JSON text, media and URLs are withheld. Existing access policies still apply.
+
+`shadow` keeps the same output and sends eligible content text to TypeSafe for measurement. Before enabling it with customer data, independently verify that the key's organization has a signed BAA and zero data retention, then attest with `MCP_TYPESAFE_BAA_SIGNED=true` and `MCP_TYPESAFE_ZDR_ENABLED=true`. The connector cannot verify either condition or the key's organization. Shadow also requires the key, organization identifier and an exact model version. The organization identifier is an operator record, not a request parameter. Provider scores never authorize disclosure.
+
+`enforce` refuses startup because no measured profile has been approved. This gate does not track information accumulated across a session and does not establish HIPAA de-identification. Role-specific disclosure settings are not available.
+
 ## Configuration Reference
 
 <!-- facts:env-table -->
@@ -128,6 +136,13 @@ Set `MCP_ACCESS_REGISTRY_URL` and a registry decides, for each signed-in person,
 | `MCP_STATELESS` | http | No | None | Control HTTP session mode. |
 | `MCP_TOKEN_LIFETIME_HOURS` | http | No | `168` | Issued token lifetime in hours. |
 | `MCP_READ_ONLY` | http, stdio | No | `false` | Disable modifying tools. |
+| `MCP_DISCLOSURE_REVIEW` | http, stdio | No | `off` | off preserves tool output; withhold removes unreviewed data; shadow also sends eligible text to TypeSafe without releasing it; enforce refuses startup until a measured profile is approved. |
+| `MCP_TYPESAFE_API_KEY` | http, stdio | No | None | TypeSafe bearer key, required only for shadow. |
+| `MCP_TYPESAFE_ORG_ID` | http, stdio | No | None | TypeSafe key organization identifier, required only for shadow; retained as an operator attestation and not sent in the request. |
+| `MCP_TYPESAFE_MODEL` | http, stdio | No | None | Pinned jev-x.y.z model, required only for shadow. |
+| `MCP_TYPESAFE_BAA_SIGNED` | http, stdio | No | None | Shadow requires true after the operator independently verifies a signed BAA for the key organization. |
+| `MCP_TYPESAFE_ZDR_ENABLED` | http, stdio | No | None | Shadow requires true after the operator independently verifies zero data retention for the key organization. |
+| `MCP_TYPESAFE_TIMEOUT_MS` | http, stdio | No | `5000` | Shadow request timeout in milliseconds, 1 to 5000. |
 | `MCP_TOOL_MODE` | http, stdio | No | None | Select tool catalog. |
 | `MCP_TOOLS_PAGE_SIZE` | http, stdio | No | None | Tool list page size. |
 | `MCP_DISABLED_TOOLS` | http, stdio | No | None | Tool name patterns to disable. |

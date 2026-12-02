@@ -1,0 +1,239 @@
+import { createServer, type RequestListener, type Server as HttpServer } from 'node:http';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NetSapiensClient } from '../netsapiens-client.js';
+import { protectToolResult, readDisclosureConfig } from '../governance/disclosure.js';
+import { registerAllTools } from '../tools/index.js';
+import { logger } from '../utils/logger.js';
+import { allowView, createFakeEnforcer } from './support/fake-access-enforcer.js';
+import type { AccessPolicyV1 } from '../access/contract.js';
+
+const shadowEnv = {
+ MCP_DISCLOSURE_REVIEW: 'shadow',
+ MCP_TYPESAFE_API_KEY: 'fake-key',
+ MCP_TYPESAFE_ORG_ID: 'fake-org',
+ MCP_TYPESAFE_MODEL: 'jev-1.2.3',
+ MCP_TYPESAFE_BAA_SIGNED: 'true',
+ MCP_TYPESAFE_ZDR_ENABLED: 'true',
+ MCP_TYPESAFE_TIMEOUT_MS: '1000',
+};
+const servers: HttpServer[] = [];
+const clients: Client[] = [];
+
+async function listen(handler: RequestListener): Promise<string> {
+ const server = createServer(handler);
+ servers.push(server);
+ server.listen(0, '127.0.0.1');
+ await once(server, 'listening');
+ const address = server.address();
+ if (!address || typeof address === 'string') throw new Error('no loopback listener');
+ return `http://127.0.0.1:${address.port}`;
+}
+
+afterEach(async () => {
+ for (const client of clients.splice(0)) await client.close();
+ for (const server of servers.splice(0)) {
+  server.closeAllConnections();
+  const closed = once(server, 'close');
+  server.close();
+  await closed;
+ }
+ vi.restoreAllMocks();
+ vi.unstubAllEnvs();
+});
+
+async function session(origin: string, mode: 'off' | 'withhold' | 'shadow'): Promise<Client> {
+ vi.stubEnv('MCP_DISCLOSURE_REVIEW', mode);
+ for (const [key, value] of Object.entries(shadowEnv)) if (key !== 'MCP_DISCLOSURE_REVIEW') vi.stubEnv(key, value);
+ const server = new Server({ name: 'disclosure-proof', version: '1' }, { capabilities: { tools: {} } });
+ registerAllTools(server, new NetSapiensClient({ apiUrl: origin, apiToken: 'fake-token' }), 'domain_admin', 'fake-user');
+ const client = new Client({ name: 'disclosure-client', version: '1' });
+ const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+ await server.connect(serverTransport);
+ await client.connect(clientTransport);
+ clients.push(client);
+ return client;
+}
+
+const calls = [
+ { name: 'recent_calls', arguments: { domain: 'example.test' } },
+ { name: 'read_voicemail', arguments: { voicemail_id: 'vm-fixture.wav', folder: 'new' } },
+ { name: 'call_api', arguments: { tool_name: 'get_domains_by_domain_cdrs_1', args: { domain: 'example.test' } } },
+] as const;
+
+describe('disclosure review', () => {
+ it('validates modes and refuses shadow without the operator safety attestation', () => {
+  expect(readDisclosureConfig({})).toEqual({ mode: 'off' });
+  expect(readDisclosureConfig({ MCP_DISCLOSURE_REVIEW: 'withhold' })).toEqual({ mode: 'withhold' });
+  expect(() => readDisclosureConfig({ MCP_DISCLOSURE_REVIEW: 'enforce' })).toThrow(/no.*measured|measured.*none/i);
+  expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_ORG_ID: '' })).toThrow(/ORG_ID/);
+  expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_BAA_SIGNED: 'false' })).toThrow(/BAA/);
+  expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_ZDR_ENABLED: 'false' })).toThrow(/ZDR/);
+  expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_MODEL: 'jev-latest' })).toThrow(/pinned/);
+  expect(() => readDisclosureConfig({ MCP_DISCLOSURE_REVIEW: 'unknown' })).toThrow(/MCP_DISCLOSURE_REVIEW/);
+ });
+
+ it('projects actual MCP tool responses and sends only classified text to a local fake in shadow', async () => {
+  const observed: unknown[] = [];
+  const ns = await listen((req, res) => {
+   res.setHeader('content-type', 'application/json');
+   if (req.url?.includes('error.test')) {
+    res.statusCode = 500;
+    res.end(JSON.stringify({ message: 'SECRET-upstream-error' }));
+   } else if (req.url?.includes('voicemails')) {
+    res.end(JSON.stringify({ filename: 'meta-filename', transcription: 'SECRET-voicemail-text', 'file-access-url': 'https://meta-url.test', owner: 'meta-owner' }));
+   } else {
+    res.end(JSON.stringify([{ 'call-orig-caller-id': 'meta-caller', 'transcription-text': 'SECRET-call-text', 'call-id': 'meta-call-id', 'meta-dynamic-key': 'meta-extra' }]));
+   }
+  });
+  const fakeJev = await listen((req, res) => {
+   let body = '';
+   req.on('data', (part: Buffer) => { body += part.toString(); });
+   req.on('end', () => {
+    const json = JSON.parse(body) as { model: string; questions: Record<string, unknown> };
+    observed.push(json);
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ model: json.model, answers: Object.fromEntries(Object.keys(json.questions).map((key) => [key, { type: 'noul', noul: 0 }])), usage: { input_tokens: 1, output_tokens: 1 } }));
+   });
+  });
+  const originalFetch = globalThis.fetch;
+  const jevFetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+   expect(String(url)).toBe('https://api.typesafe.ai/v1/systemone');
+   return originalFetch(`${fakeJev}/v1/systemone`, init);
+  });
+  const logInfo = vi.spyOn(logger, 'info');
+  const logWarn = vi.spyOn(logger, 'warn');
+  const off = await session(ns, 'off');
+  const offResults = await Promise.all(calls.map((call) => off.callTool(call)));
+  expect(JSON.stringify(offResults)).toContain('meta-caller');
+  expect(JSON.stringify(offResults)).toContain('SECRET-voicemail-text');
+  expect(jevFetch).not.toHaveBeenCalled();
+
+  const withhold = await session(ns, 'withhold');
+  const withheld = [];
+  for (const call of calls) withheld.push(await withhold.callTool(call));
+  expect(jevFetch).not.toHaveBeenCalled();
+  for (const result of withheld) {
+   expect(JSON.stringify(result)).not.toMatch(/SECRET-|meta-/);
+   expect(JSON.stringify(result)).toContain('_withheld');
+   expect(result.structuredContent).toBeDefined();
+  }
+  const search = await withhold.callTool({ name: 'search_api', arguments: { query: 'cdr' } });
+  expect(JSON.stringify(search)).toContain('matches');
+  const upstreamError = await withhold.callTool({ name: 'recent_calls', arguments: { domain: 'error.test' } });
+  expect(JSON.stringify(upstreamError)).not.toContain('SECRET-upstream-error');
+  await expect(withhold.callTool({ name: 'SECRET-unknown-tool', arguments: {} })).rejects.toThrow(/Tool request failed/);
+
+  const shadow = await session(ns, 'shadow');
+  const shadowResults = [];
+  for (const call of calls) shadowResults.push(await shadow.callTool(call));
+  expect(shadowResults).toEqual(withheld);
+  expect(observed).toHaveLength(3);
+  expect(JSON.stringify(observed)).toContain('SECRET-call-text');
+  expect(JSON.stringify(observed)).toContain('SECRET-voicemail-text');
+  expect(JSON.stringify(observed)).not.toMatch(/meta-|https:\/\/meta/);
+  for (const role of ['user', 'domain_admin'] as const) {
+   const policy: AccessPolicyV1 = {
+    tools: { allow: ['*'], deny: [] }, access: 'write', unclassifiedOutput: 'allow', platforms: ['*'],
+    content: { call_recording: 'allow', transcript: 'deny', voicemail: 'allow', sms_text: 'allow', ai_summary: 'allow', fax_page: 'allow' },
+   };
+   const enforcer = createFakeEnforcer(allowView(policy, 'fake-revision'));
+   const handlers = new Map<unknown, (request: unknown, extra: unknown) => Promise<unknown>>();
+   const stand = {
+    setRequestHandler(schema: unknown, handler: (request: unknown, extra: unknown) => Promise<unknown>) { handlers.set(schema, handler); },
+    sendToolListChanged: async () => undefined,
+   };
+   registerAllTools(stand as unknown as Server, new NetSapiensClient({ apiUrl: ns, apiToken: 'fake-token' }), role, 'alice', undefined, enforcer);
+   const result = await handlers.get(CallToolRequestSchema)!(
+    { params: { name: 'recent_calls', arguments: {} } },
+    { authInfo: { extra: { nsDomain: 'example.com', nsUser: 'alice', nsScope: 'Office Manager', nsApiUrl: ns } } },
+   );
+   expect(JSON.stringify(result)).not.toMatch(/SECRET-|meta-/);
+   expect(jevFetch).toHaveBeenCalledTimes(3);
+  }
+  expect(JSON.stringify(logInfo.mock.calls) + JSON.stringify(logWarn.mock.calls)).not.toMatch(/SECRET-|meta-/);
+ });
+
+ it('replaces non-JSON, multiple blocks and untrusted structured content', async () => {
+  const inputs = [
+   { content: [{ type: 'text', text: 'SECRET-plain' }], structuredContent: { secret: 'SECRET-structured' } },
+   { content: [{ type: 'image', data: 'SECRET-image', mimeType: 'image/png' }] },
+   { content: [{ type: 'text', text: '{"success":true}' }, { type: 'text', text: 'SECRET-second' }] },
+  ];
+  for (const input of inputs) {
+   const output = await protectToolResult(input, 'unknown', undefined, { mode: 'withhold' });
+   expect(JSON.stringify(output)).not.toContain('SECRET-');
+   expect(JSON.stringify(output)).toContain('unclassifiable');
+   expect(output).not.toHaveProperty('structuredContent');
+  }
+ });
+
+ it('withholds upstream status values whose provenance is unreviewed', async () => {
+  const input = { content: [{ type: 'text', text: JSON.stringify({ success: true, data: { 'transcription-status': 'finished', id: 'meta-id' } }) }] };
+  const output = await protectToolResult(input, 'unknown', undefined, { mode: 'withhold' });
+  expect(JSON.stringify(output)).not.toMatch(/finished|meta-id/);
+  expect(JSON.stringify(output)).toContain('success');
+ });
+
+ it.each(['garbage', 'wrong-model', 'missing-answer', 'http', 'timeout'])(
+  'withholds results after a %s provider fault and logs no body', async (fault) => {
+  const info = vi.spyOn(logger, 'info');
+  const fetchFake = vi.fn(async () => {
+   if (fault === 'timeout') await delay(100);
+   if (fault === 'garbage') return new Response('SECRET-provider-response', { status: 200 });
+   if (fault === 'http') return new Response('SECRET-provider-response', { status: 500 });
+   return Response.json({
+    model: fault === 'wrong-model' ? 'other-model' : 'jev-1.2.3',
+    answers: {},
+    usage: { input_tokens: 1, output_tokens: 1 },
+   });
+  });
+  const source = { content: [{ type: 'text', text: JSON.stringify({ 'transcription-text': 'SECRET-content', id: 'meta-id' }) }] };
+  const config = readDisclosureConfig(shadowEnv);
+  if (config.mode !== 'shadow') throw new Error('expected shadow');
+  const protectedResult = await protectToolResult(source, 'recent_calls', undefined, { ...config, timeoutMs: 30 }, fetchFake);
+  expect(JSON.stringify(protectedResult)).not.toMatch(/SECRET-|meta-/);
+  expect(fetchFake).toHaveBeenCalledOnce();
+  expect(JSON.stringify(info.mock.calls)).not.toMatch(/SECRET-|meta-/);
+  expect(JSON.stringify(info.mock.calls)).toContain('failed');
+ });
+
+ it('caps concurrent provider calls across MCP sessions', async () => {
+  const config = readDisclosureConfig(shadowEnv);
+  if (config.mode !== 'shadow') throw new Error('expected shadow');
+  let running = 0;
+  let maximum = 0;
+  const fetchFake = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+   running++;
+   maximum = Math.max(maximum, running);
+   await delay(15);
+   running--;
+   const request = JSON.parse(String(init?.body)) as { model: string; questions: Record<string, unknown> };
+   return Response.json({
+    model: request.model,
+    answers: Object.fromEntries(Object.keys(request.questions).map((name) => [name, { type: 'noul', noul: 0 }])),
+    usage: { input_tokens: 1, output_tokens: 1 },
+   });
+  });
+  const source = { content: [{ type: 'text', text: JSON.stringify({ 'transcription-text': 'SECRET-content' }) }] };
+  const results = await Promise.all(Array.from({ length: 8 }, () => protectToolResult(source, 'recent_calls', undefined, config, fetchFake)));
+  expect(maximum).toBe(4);
+  expect(fetchFake).toHaveBeenCalledTimes(8);
+  expect(JSON.stringify(results)).not.toContain('SECRET-content');
+ });
+
+ it.each([429, 529, 500])('retries only a retryable provider status %s', async (status) => {
+  const config = readDisclosureConfig(shadowEnv);
+  if (config.mode !== 'shadow') throw new Error('expected shadow');
+  const fetchFake = vi.fn(async () => new Response('SECRET-provider-error', { status }));
+  const source = { content: [{ type: 'text', text: JSON.stringify({ 'transcription-text': 'SECRET-content' }) }] };
+  const result = await protectToolResult(source, 'recent_calls', undefined, config, fetchFake);
+  expect(fetchFake).toHaveBeenCalledTimes(status === 500 ? 1 : 2);
+  expect(JSON.stringify(result)).not.toContain('SECRET-');
+ });
+});

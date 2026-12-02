@@ -162,6 +162,7 @@ const ENV_KEYS = [
   'MCP_BASE_URL',
   'MCP_STATELESS',
   'MCP_SECOND_FACTOR_POLICY',
+  'MCP_DISCLOSURE_REVIEW',
 ] as const;
 
 /** Make one HTTP request to the bound local listener. */
@@ -252,6 +253,7 @@ describe('startHttpServer()', () => {
     process.env.NETSAPIENS_OAUTH_CLIENT_SECRET = 'test-ns-client-secret';
     delete process.env.MCP_HOST;
     delete process.env.MCP_BASE_URL;
+    delete process.env.MCP_DISCLOSURE_REVIEW;
 
     process.env.MCP_PORT = '0';
 
@@ -287,10 +289,19 @@ describe('startHttpServer()', () => {
     expect(body).not.toHaveProperty('nsApiUrl');
     expect(body).toHaveProperty('netsapiens');
     expect(body).toHaveProperty('version');
+    expect(body).not.toHaveProperty('disclosureReview');
     expect(body.mode).toBe('session');
 
     consoleSpy.mockRestore();
   });
+  it('reports disclosure withholding without exposing its configuration', async () => {
+    process.env.MCP_DISCLOSURE_REVIEW = 'withhold';
+    testPort = await startFixture(servers);
+    const res = await request(testPort, 'GET', '/health');
+    expect(res.status).toBe(200);
+    expect(JSON.parse(res.body).disclosureReview).toEqual({ mode: 'withhold' });
+  });
+
   it('reports the enabled non-secret second-factor policy on health', async () => {
     const policy = { tiers: ['domain_admin', 'reseller', 'system_admin'], acceptProviderSignIn: true, acceptPastedToken: false, applyToExistingSessions: true };
     process.env.MCP_SECOND_FACTOR_POLICY = JSON.stringify(policy);
