@@ -180,6 +180,24 @@ describe('disclosure review', () => {
   expect(JSON.stringify(output)).toContain('success');
  });
 
+ it.each([
+  { isError: true },
+  { success: false },
+  { ok: false },
+  { error: 'SECRET-upstream-error' },
+ ])('never reviews content from an error response: %j', async (failure) => {
+  const config = readDisclosureConfig(shadowEnv);
+  if (config.mode !== 'shadow') throw new Error('expected shadow');
+  const fetchFake = vi.fn(async () => new Response('', { status: 500 }));
+  const input = {
+   ...(failure.isError ? { isError: true } : {}),
+   content: [{ type: 'text', text: JSON.stringify({ ...failure, 'transcription-text': 'SECRET-error-content' }) }],
+  };
+  const result = await protectToolResult(input, 'unknown', undefined, config, fetchFake);
+  expect(fetchFake).not.toHaveBeenCalled();
+  expect(JSON.stringify(result)).not.toContain('SECRET-');
+ });
+
  it.each(['garbage', 'wrong-model', 'missing-answer', 'http', 'timeout'])(
   'withholds results after a %s provider fault and logs no body', async (fault) => {
   const info = vi.spyOn(logger, 'info');

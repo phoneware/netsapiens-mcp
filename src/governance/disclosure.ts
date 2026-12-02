@@ -146,7 +146,10 @@ export async function protectToolResult(
   }) : [];
   projected = { matches, ...(typeof search.total === 'number' ? { total: search.total } : {}), _withheld: { unreviewed: 1 } };
  } else {
-  const outcome = projectDisclosure(payload, declaration, config.mode === 'shadow');
+  const response = payload && typeof payload === 'object' && !Array.isArray(payload)
+   ? payload as Record<string, unknown> : undefined;
+  const failed = object?.isError === true || response?.success === false || response?.ok === false || response?.error !== undefined;
+  const outcome = projectDisclosure(payload, declaration, config.mode === 'shadow' && !failed);
   projected = outcome.projected;
   if (config.mode === 'shadow' && outcome.candidates.length > 0) {
    await reviewCandidates(config, outcome.candidates, fetchFn);
