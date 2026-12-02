@@ -10,6 +10,7 @@ const PROVIDER_SECRET = 'synthetic-provider-body-do-not-expose';
 const ENDPOINT = 'https://api.typesafe.ai/v1/systemone';
 const QUERY = {
   model: 'jev-latest',
+  modelIsAlias: true,
   state: { message: STATE_SECRET },
   questions: { hasEmail: 'Does the text contain an email address?', hasPhone: 'Does it contain a phone number?' },
 };
@@ -82,9 +83,9 @@ async function failure(operation: Promise<unknown>): Promise<JevClientError> {
   } catch (error) {
     expect(error).toBeInstanceOf(JevClientError);
     const exposed = `${String(error)}\n${(error as Error).stack}\n${JSON.stringify(error)}\n${inspect(error)}`;
-    expect(exposed).not.toContain(KEY);
-    expect(exposed).not.toContain(STATE_SECRET);
-    expect(exposed).not.toContain(PROVIDER_SECRET);
+    expect(exposed.includes(KEY)).toBe(false);
+    expect(exposed.includes(STATE_SECRET)).toBe(false);
+    expect(exposed.includes(PROVIDER_SECRET)).toBe(false);
     return error as JevClientError;
   }
 }
@@ -97,16 +98,23 @@ describe('Jev client', () => {
     expect(requests).toHaveLength(1);
     expect(requests[0].method).toBe('POST');
     expect(requests[0].path).toBe('/v1/systemone');
-    expect(requests[0].headers.authorization).toBe(`Bearer ${KEY}`);
+    expect(requests[0].headers.authorization === `Bearer ${KEY}`).toBe(true);
     expect(requests[0].headers['content-type']).toBe('application/json');
-    expect(JSON.parse(requests[0].body)).toEqual({
-      model: QUERY.model,
-      state: QUERY.state,
-      questions: {
-        hasEmail: { type: 'noul', instructions: QUERY.questions.hasEmail },
-        hasPhone: { type: 'noul', instructions: QUERY.questions.hasPhone },
-      },
+    const body = JSON.parse(requests[0].body);
+    expect(body.model).toBe(QUERY.model);
+    expect(JSON.stringify(body.state) === JSON.stringify(QUERY.state)).toBe(true);
+    expect(body.questions).toEqual({
+      hasEmail: { type: 'noul', instructions: QUERY.questions.hasEmail },
+      hasPhone: { type: 'noul', instructions: QUERY.questions.hasPhone },
     });
+    expect(Object.hasOwn(body, 'modelIsAlias')).toBe(false);
+  });
+
+  it('requires an exact response model unless an alias is explicitly requested', async () => {
+    expect(await client.evaluate({ ...QUERY, model: VALID.model, modelIsAlias: false })).toEqual(VALID);
+    const { modelIsAlias: _alias, ...pinned } = QUERY;
+    expect((await failure(client.evaluate(pinned))).code).toBe('invalid_response');
+    expect((await failure(client.evaluate({ ...QUERY, modelIsAlias: false }))).code).toBe('invalid_response');
   });
 
   it.each<JevState>(['text', { message: 'text' }, ['text', { message: 'text' }]])(
@@ -126,7 +134,7 @@ describe('Jev client', () => {
         answers: { ['__proto__']: { type: 'noul', noul: 0.4 }, constructor: { type: 'noul', noul: 0.6 } },
       }));
     };
-    const result = await client.evaluate({ model: QUERY.model, state: QUERY.state, questions });
+    const result = await client.evaluate({ ...QUERY, questions });
     expect(result.answers['__proto__'].noul).toBe(0.4);
     expect(result.answers.constructor.noul).toBe(0.6);
     expect(Object.hasOwn(JSON.parse(requests[0].body).questions, '__proto__')).toBe(true);
@@ -157,6 +165,24 @@ describe('Jev client', () => {
     handler = (response) => {
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(`not-json ${KEY} ${STATE_SECRET} ${PROVIDER_SECRET}`);
+    };
+    expect((await failure(client.evaluate(QUERY))).code).toBe('invalid_response');
+  });
+
+  it('accepts a valid response at the byte limit', async () => {
+    handler = (response) => {
+      const json = JSON.stringify(VALID);
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(' '.repeat(1_048_576 - Buffer.byteLength(json)) + json);
+    };
+    expect(await client.evaluate(QUERY)).toEqual(VALID);
+  });
+
+  it('rejects an oversized streamed response without waiting for its end', async () => {
+    handler = (response) => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.write(' '.repeat(1_048_575));
+      response.write('é');
     };
     expect((await failure(client.evaluate(QUERY))).code).toBe('invalid_response');
   });
@@ -223,6 +249,7 @@ describe('Jev client', () => {
   });
 
   it('rejects invalid requests without making an HTTP request', async () => {
+    expect((await failure(client.evaluate({ ...QUERY, modelIsAlias: 'yes' as unknown as boolean }))).code).toBe('invalid_request');
     expect((await failure(client.evaluate({ ...QUERY, questions: {} }))).code).toBe('invalid_request');
     const circular: Record<string, unknown> = { sensitive: STATE_SECRET };
     circular.self = circular;
