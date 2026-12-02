@@ -38,6 +38,14 @@ try {
    res.statusCode = 500;
    res.end(JSON.stringify({ message: 'SECRET-error' }));
   } else if (req.url.includes('voicemails')) {
+   if (req.url.includes('double-array')) {
+    res.end(JSON.stringify([[{ filename: 'meta-filename', transcription: 'SECRET-double-array' }]]));
+    return;
+   }
+   if (req.url.includes('single-array')) {
+    res.end(JSON.stringify([{ filename: 'meta-filename', transcription: 'SECRET-single-array' }]));
+    return;
+   }
    const transcription = req.url.includes('malformed') ? '{"text":"SECRET-truncated","speaker":"meta-speaker"' : 'SECRET-voicemail';
    res.end(JSON.stringify({ filename: 'meta-filename', transcription, owner: 'meta-owner' }));
   } else {
@@ -113,6 +121,14 @@ try {
  assert.doesNotMatch(JSON.stringify(observed), /SECRET-unreviewed|SECRET-failure/);
  await shadow.callTool({ name: 'read_voicemail', arguments: { voicemail_id: 'vm-malformed.wav', folder: 'new' } });
  assert.equal(providerRequests, 3);
+ const nested = await shadow.callTool({ name: 'read_voicemail', arguments: { voicemail_id: 'vm-double-array.wav', folder: 'new' } });
+ assert.doesNotMatch(JSON.stringify(nested), /SECRET-|meta-/);
+ assert.equal(providerRequests, 3);
+ const single = await shadow.callTool({ name: 'read_voicemail', arguments: { voicemail_id: 'vm-single-array.wav', folder: 'new' } });
+ assert.doesNotMatch(JSON.stringify(single), /SECRET-|meta-/);
+ assert.equal(providerRequests, 4);
+ assert.match(JSON.stringify(observed), /SECRET-single-array/);
+ assert.doesNotMatch(JSON.stringify(observed), /SECRET-double-array/);
  process.env.MCP_CONFIRM_DESTRUCTIVE = 'true';
  process.env.MCP_CONFIRM_FALLBACK = 'allow';
  await assert.rejects(withhold.callTool({ name: 'end_call', arguments: { call_id: 'SECRET-call' } }), /cannot be safely confirmed/);
@@ -145,7 +161,7 @@ try {
   assert.notEqual(code, 0);
   assert.match(stderr, expected);
  }
- assert.equal(providerRequests, 3);
+ assert.equal(providerRequests, 4);
  console.log('PASS disclosure: packed MCP off, withhold, shadow, errors and local fake Jev');
 } finally {
  globalThis.fetch = originalFetch;

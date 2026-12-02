@@ -99,6 +99,18 @@ describe('disclosure review', () => {
     res.statusCode = 500;
     res.end(JSON.stringify({ message: 'SECRET-upstream-error' }));
    } else if (req.url?.includes('voicemails')) {
+    if (req.url.includes('double-array')) {
+     res.end(JSON.stringify([[{ filename: 'meta-file', transcription: 'SECRET-double-array' }]]));
+     return;
+    }
+    if (req.url.includes('triple-array')) {
+     res.end(JSON.stringify([[[{ filename: 'meta-file', transcription: 'SECRET-triple-array' }]]]));
+     return;
+    }
+    if (req.url.includes('single-array')) {
+     res.end(JSON.stringify([{ filename: 'meta-file', transcription: 'SECRET-single-array' }]));
+     return;
+    }
     const transcription = req.url.includes('malformed')
      ? '{"text":"SECRET-truncated","speaker":"meta-speaker"'
      : 'SECRET-voicemail-text';
@@ -167,6 +179,16 @@ describe('disclosure review', () => {
   for (const [, entry] of reviewLogs) {
    expect(Object.keys(entry ?? {}).sort()).toEqual(['failed', 'mode', 'reviewed', 'skipped']);
   }
+  for (const shape of ['double-array', 'triple-array']) {
+   const result = await shadow.callTool({ name: 'read_voicemail', arguments: { voicemail_id: `vm-${shape}.wav`, folder: 'new' } });
+   expect(JSON.stringify(result)).not.toMatch(/SECRET-|meta-/);
+   expect(jevFetch).toHaveBeenCalledTimes(3);
+  }
+  const validArray = await shadow.callTool({ name: 'read_voicemail', arguments: { voicemail_id: 'vm-single-array.wav', folder: 'new' } });
+  expect(JSON.stringify(validArray)).not.toMatch(/SECRET-|meta-/);
+  expect(jevFetch).toHaveBeenCalledTimes(4);
+  expect(JSON.stringify(observed)).toContain('SECRET-single-array');
+  expect(JSON.stringify(observed)).not.toMatch(/SECRET-double-array|SECRET-triple-array/);
   for (const role of ['user', 'domain_admin'] as const) {
    const policy: AccessPolicyV1 = {
     tools: { allow: ['*'], deny: [] }, access: 'write', unclassifiedOutput: 'allow', platforms: ['*'],
@@ -184,7 +206,7 @@ describe('disclosure review', () => {
     { authInfo: { extra: { nsDomain: 'example.com', nsUser: 'alice', nsScope: 'Office Manager', nsApiUrl: ns } } },
    );
    expect(JSON.stringify(result)).not.toMatch(/SECRET-|meta-/);
-   expect(jevFetch).toHaveBeenCalledTimes(3);
+   expect(jevFetch).toHaveBeenCalledTimes(4);
   }
   expect(JSON.stringify(logInfo.mock.calls) + JSON.stringify(logWarn.mock.calls)).not.toMatch(/SECRET-|meta-/);
  });
@@ -329,6 +351,17 @@ describe('disclosure review', () => {
   const undeclared = { content: [{ type: 'text', text: '{"transcription-text":"SECRET-undeclared"}' }] };
   await protectToolResult(undeclared, 'unknown', undefined, config, fakeFetch);
   expect(fakeFetch).toHaveBeenCalledTimes(2);
+  const nestedRules: OutputDeclaration = { rules: [{ path: 'records[].entries[].transcription', field: { class: 'content', kind: 'transcript', media: 'text' } }] };
+  const nested = { content: [{ type: 'text', text: JSON.stringify({
+   records: [{ entries: [
+    { transcription: 'approved nested field' },
+    [{ transcription: 'SECRET-extra-dimension' }],
+   ] }],
+  }) }] };
+  await protectToolResult(nested, 'unknown', nestedRules, config, fakeFetch);
+  expect(fakeFetch).toHaveBeenCalledTimes(3);
+  expect(JSON.stringify(requests)).toContain('approved nested field');
+  expect(JSON.stringify(requests)).not.toContain('SECRET-extra-dimension');
   const sent = JSON.stringify(requests);
   expect(sent).toContain('approved plain text');
   expect(sent).toContain('approved structured text');

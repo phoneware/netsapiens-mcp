@@ -593,10 +593,17 @@ export function projectDisclosure(payload: unknown, output?: OutputDeclaration, 
  function walk(value: unknown, path: string, resource: string | undefined, root = false, reviewable = collectText && output !== undefined): unknown {
   if (Array.isArray(value)) {
    const itemPath = path ? `${path}[]` : '[]';
-   const itemResource = findResourceForPath(rules, itemPath) ?? findResourceForPath(rules, path) ?? resource;
+   const itemResource = findResourceForPath(rules, itemPath);
+   // Every array dimension must have its own declaration. Never inherit a
+   // resource or eligibility into an undeclared nested array.
+   const itemDeclared = rules.some((rule) => {
+    if (pathMatchesRule(rule.path, itemPath)) return true;
+    const segments = rule.path.split('.');
+    return segments.slice(1).some((_, index) => pathMatchesRule(segments.slice(0, index + 1).join('.'), itemPath));
+   });
    return value.flatMap((item) => {
     if (item === null || typeof item !== 'object') { count('unreviewed'); return []; }
-    return [walk(item, itemPath, itemResource, false, reviewable)];
+    return [walk(item, itemPath, itemResource, false, reviewable && itemDeclared)];
    });
   }
   if (value === null || typeof value !== 'object') { count('unreviewed'); return undefined; }
