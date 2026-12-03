@@ -14,6 +14,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { assertAccessRegistryTransport } from './access/config.js';
 import type { AccessEnforcer } from './access/types.js';
+import { disclosureEnabled, readDisclosureConfig } from './governance/disclosure.js';
 import { normalizePlatformUrl } from './auth/platforms.js';
 import type { UserRole } from './auth/roles.js';
 import { createAvailabilityContext } from './netsapiens/availability.js';
@@ -37,6 +38,7 @@ const REQUEST_TIMEOUT_MS = 30_000;
 
 /** Reads the process environment into a server configuration, or throws a ConfigError. */
 export const loadConfig = (): MCPServerConfig => {
+ readDisclosureConfig();
  const rawApiUrl = process.env.NETSAPIENS_API_URL;
  if (!rawApiUrl) throw new Error('ConfigError: NETSAPIENS_API_URL is required (your NetSapiens host, for example https://netsapiens.example.com)');
  let apiUrl: string;
@@ -142,7 +144,7 @@ export function createMcpServer(
  registerTools(server, client, undefined, undefined, context);
 
  server.onerror = (error) => {
-  logger.error('[MCP Error]', { error: String(error) });
+  logger.error('[MCP Error]', disclosureEnabled() ? {} : { error: String(error) });
  };
 
  return { server, client };

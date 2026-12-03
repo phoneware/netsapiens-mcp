@@ -94,6 +94,8 @@ jobs:
         run: node scripts/consumer-e2e.mjs --tarball "$TARBALL"
       - name: Run registry e2e leg
         run: node scripts/consumer-e2e.mjs --tarball "$TARBALL" --legs registry
+      - name: Run disclosure e2e leg
+        run: node scripts/consumer-e2e.mjs --tarball "$TARBALL" --legs disclosure
 
   consumer-firestore:
     if: ${{ github.event_name != 'workflow_dispatch' || !inputs.isolated_proof }}

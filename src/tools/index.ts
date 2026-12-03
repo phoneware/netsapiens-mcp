@@ -25,6 +25,7 @@ import { createGuardedClient, createOperationGate, OperationRefusedError, type F
 import type { AccessEnforcer, AccessIdentity } from '../access/types.js';
 import { ALLOW_ALL, type CompiledPolicy } from '../access/policy.js';
 import type { ContentKind } from '../governance/types.js';
+import { disclosureEnabled, protectToolResult, readDisclosureConfig } from '../governance/disclosure.js';
 
 function multipartAlternative(toolName: string): string {
  if (/greeting/.test(toolName)) {
@@ -1041,42 +1042,37 @@ export async function handleToolCall(
   let errorMessage: string | undefined;
   if (result === null || result === undefined) {
    ok = false;
-   errorMessage = `Tool '${toolName}' is not registered`;
+   if (!disclosureEnabled()) errorMessage = `Tool '${toolName}' is not registered`;
   } else if (parsedResult && typeof parsedResult === 'object') {
    if (parsedResult.success === false) {
     ok = false;
-    errorMessage = parsedResult.error ? String(parsedResult.error) : 'Request failed';
+    if (!disclosureEnabled()) errorMessage = parsedResult.error ? String(parsedResult.error) : 'Request failed';
    } else if (parsedResult.ok === false && parsedResult.error) {
     ok = false;
-    errorMessage = String(parsedResult.error);
+    if (!disclosureEnabled()) errorMessage = String(parsedResult.error);
    } else if (parsedResult.error && typeof parsedResult.error === 'string' && !parsedResult.success) {
     ok = false;
-    errorMessage = String(parsedResult.error);
+    if (!disclosureEnabled()) errorMessage = String(parsedResult.error);
    }
   }
 
-  const resolvedScope = (typeof parsedResult?.scope === 'string' ? parsedResult.scope : undefined)
+  const resolvedScope = (!disclosureEnabled() && typeof parsedResult?.scope === 'string' ? parsedResult.scope : undefined)
    ?? (CDR_SCOPE_TOOLS[toolName] ? cdrScope(args, userRole) : undefined);
 
   const logContext: Record<string, unknown> = {
-   tool: toolName,
-   role: userRole,
-   username: userIdentity,
-   argNames,
+   ...(disclosureEnabled() ? { mode: process.env.MCP_DISCLOSURE_REVIEW } : { tool: toolName, role: userRole, username: userIdentity, argNames }),
    ok,
    durationMs,
   };
-  if (!ok && errorMessage) {
-   logContext.error = errorMessage;
-  }
-  if (resolvedScope !== undefined) {
+  if (!disclosureEnabled() && !ok && errorMessage) logContext.error = errorMessage;
+  if (!disclosureEnabled() && resolvedScope !== undefined) {
    logContext.scope = resolvedScope;
   }
 
   if (secretsScrubbed > 0) {
    logContext.secretsScrubbed = secretsScrubbed;
   }
-  if (policy !== undefined) logContext.policyRevision = policy.revision;
+  if (!disclosureEnabled() && policy !== undefined) logContext.policyRevision = policy.revision;
   if (enforced) {
    logContext.undeclaredDropped = projection.undeclaredDropped;
    logContext.internalDropped = projection.internalDropped;
@@ -1087,23 +1083,24 @@ export async function handleToolCall(
  } catch (err: unknown) {
   const durationMs = Date.now() - startTime;
   const resolvedScope = CDR_SCOPE_TOOLS[toolName] ? cdrScope(args, userRole) : undefined;
-  const errorMessage = err instanceof McpError ? err.message : (err instanceof Error ? err.message : String(err));
-  const logContext: Record<string, unknown> = {
-   tool: toolName,
-   role: userRole,
-   username: userIdentity,
-   argNames,
-   ok: false,
-   error: errorMessage,
-   durationMs,
-  };
-  if (policy !== undefined) logContext.policyRevision = policy.revision;
-  if (err instanceof PolicyRefusedError) logContext.policyDenied = err.reason;
-  if (err instanceof OperationRefusedError) {
+  const logContext: Record<string, unknown> = disclosureEnabled()
+   ? { mode: process.env.MCP_DISCLOSURE_REVIEW, ok: false, durationMs }
+   : {
+    tool: toolName,
+    role: userRole,
+    username: userIdentity,
+    argNames,
+    ok: false,
+    error: err instanceof McpError ? err.message : (err instanceof Error ? err.message : String(err)),
+    durationMs,
+   };
+  if (!disclosureEnabled() && policy !== undefined) logContext.policyRevision = policy.revision;
+  if (!disclosureEnabled() && err instanceof PolicyRefusedError) logContext.policyDenied = err.reason;
+  if (!disclosureEnabled() && err instanceof OperationRefusedError) {
    logContext.policyDenied = err.reason;
    logContext.opBlocked = err.operationKey;
   }
-  if (resolvedScope !== undefined) {
+  if (!disclosureEnabled() && resolvedScope !== undefined) {
    logContext.scope = resolvedScope;
   }
   logger.info('Tool call', logContext);
@@ -1200,6 +1197,34 @@ function foreignTargets(access: AccessEnforcer, identity: AccessIdentity): Forei
  };
 }
 
+/** Resolve escape-hatch calls so confirmation describes the action actually dispatched. */
+function confirmationTarget(name: string, args: Record<string, unknown>): { name: string; args: Record<string, unknown> } {
+ let target = { name, args };
+ for (let depth = 0; target.name === 'call_api'; depth++) {
+  if (depth >= 16 || typeof target.args.tool_name !== 'string') {
+   throw new McpError(ErrorCode.InvalidParams, 'Invalid nested tool call.');
+  }
+  const innerArgs = target.args.args ?? {};
+  if (!isRecord(innerArgs)) throw new McpError(ErrorCode.InvalidParams, 'Invalid nested tool arguments.');
+  target = { name: target.args.tool_name, args: innerArgs };
+ }
+ return target;
+}
+
+class DisclosureActionRefused extends McpError {
+ constructor(message: string) { super(ErrorCode.InvalidParams, message); }
+}
+
+/** These actions choose targets from upstream data that the disclosure gate cannot show for review. */
+function assertReviewableAction(target: { name: string; args: Record<string, unknown> }): void {
+ if (target.name === 'find_and_call') {
+  throw new DisclosureActionRefused('This action selects a hidden match. Use place_call with a known destination.');
+ }
+ if ((target.name === 'deprovision_user' || target.name === 'deprovision_call_queue') && target.args.dry_run !== true) {
+  throw new DisclosureActionRefused('This action requires a reviewable plan, unavailable under disclosure protection.');
+ }
+}
+
 /**
  * Wires ListTools and CallTool handlers onto an MCP Server.
  *
@@ -1217,6 +1242,7 @@ export function registerAllTools(
  availabilityContext?: AvailabilityContext,
  access?: AccessEnforcer,
 ): void {
+ const disclosure = readDisclosureConfig();
  const guardedClient = availabilityContext ? createGuardedClient(client, availabilityContext) : client;
  // Registry mode (E4 to E10). Without an enforcer every request is open, and none of this runs.
  let lastSignature: string | undefined;
@@ -1259,7 +1285,9 @@ export function registerAllTools(
 
  /** The refusal for a tool the access view does not allow. The reason is for the audit log; the client gets a generic message. */
  function refusalFor(name: string, reason: string, revision?: string): PolicyRefusedError {
-  logger.info('Tool call', { tool: name, role: userRole, username: userIdentity, ok: false, error: 'not permitted', policyDenied: reason, policyRevision: revision });
+  logger.info('Tool call', disclosure.mode === 'off'
+   ? { tool: name, role: userRole, username: userIdentity, ok: false, error: 'not permitted', policyDenied: reason, policyRevision: revision }
+   : { mode: disclosure.mode, ok: false, policyDenied: true });
   return new PolicyRefusedError(name, reason);
  }
 
@@ -1328,17 +1356,24 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const decision = scope.policy.toolDecision(name);
     if (!decision.allowed) throw refusalFor(name, decision.reason, scope.policy.revision);
    }
-   // Optional confirmation gate. Skip elicitation entirely if
-   // MCP_DISABLE_DESTRUCTIVE will block the call anyway — that policy
-   // wins; we don't want to prompt the user for a call we'll reject.
-   if (
-    confirmDestructiveEnabled() &&
-    !disableDestructiveEnabled() &&
-    isToolDestructive(name)
-   ) {
-    await elicitConfirmation(server, name, callArgs);
-    // elicitConfirmation throws on decline/cancel; if we got here the
-    // user accepted, so dispatch normally.
+   const target = disclosure.mode === 'off' ? { name, args: callArgs } : confirmationTarget(name, callArgs);
+   if (disclosure.mode !== 'off') assertReviewableAction(target);
+   const protectedDryRun = disclosure.mode !== 'off' && target.args.dry_run === true &&
+    (target.name === 'deprovision_user' || target.name === 'deprovision_call_queue');
+   // A protected prompt cannot reveal its target, and a redacted prompt
+   // cannot authorize a write with informed consent. Treat unclassified
+   // writes as requiring confirmation, including v1 escape-hatch actions.
+   if (confirmDestructiveEnabled() && !protectedDryRun) {
+    if (disclosure.mode !== 'off' && (isToolDestructive(target.name) || !isToolReadOnly(target.name))) {
+     if (scope.kind === 'allow' && target.name !== name) {
+      const decision = scope.policy.toolDecision(target.name);
+      if (!decision.allowed) throw refusalFor(target.name, decision.reason, scope.policy.revision);
+     }
+     throw new DisclosureActionRefused('This action cannot be safely confirmed under disclosure protection.');
+    }
+    if (disclosure.mode === 'off' && !disableDestructiveEnabled() && isToolDestructive(target.name)) {
+     await elicitConfirmation(server, target.name, target.args);
+    }
    }
 
    const result = await handleToolCall(
@@ -1375,8 +1410,24 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
    if (result === null || result === undefined) {
     throw new McpError(ErrorCode.MethodNotFound, `Unknown tool: ${name}`);
    }
+   if (disclosure.mode !== 'off') {
+    const innerName = name === 'call_api' ? String(callArgs.tool_name ?? '') : name;
+    const curated = (getToolMode() === 'curated' || innerName === 'search_api' || innerName === 'call_api')
+     ? findCuratedTool(innerName, userRole, userIdentity, availabilityContext, scope.kind === 'allow' ? scope.policy : undefined)
+     : undefined;
+    const mapping = buildNameMapping();
+    const registryKey = mapping.exposedToRegistry.get(innerName) ?? innerName;
+    const def = curated ? undefined : toolRegistry.get(registryKey);
+    const declaration = curated?.output ?? projectionDeclaration(undefined, def);
+    const protectedResult = await protectToolResult(result, innerName, declaration, disclosure);
+    return withStructuredContent(protectedResult);
+   }
    return withStructuredContent(result as { content: Array<{ type: 'text'; text: string }> });
   } catch (error) {
+   if (disclosure.mode !== 'off') {
+    if (error instanceof DisclosureActionRefused) throw error;
+    throw new McpError(error instanceof McpError ? error.code : ErrorCode.InternalError, 'Tool request failed.');
+   }
    if (error instanceof McpError) {
     throw error;
    }

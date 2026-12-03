@@ -534,3 +534,120 @@ export function resourceDeclaration(resource: string): OutputDeclaration {
   ],
  };
 }
+
+const DISCLOSURE_CONTAINERS: Record<string, true> = {
+ data: true, result: true, results: true, records: true, items: true,
+};
+const DISCLOSURE_TEXT_NAMES: Record<string, true> = {
+ 'transcription-text': true, transcription_text: true, 'voicemail-transcription': true,
+ 'vmail-transcription': true, 'file-transcript-text': true, 'file-script-text': true,
+ 'messagesession-last-message': true, 'call-intelligence-summary': true,
+ 'call-intelligence-topics-top': true, 'call-intelligence-topics-all': true,
+ transcript: true, transcription: true, 'call-intelligence-segments': true,
+};
+const DISCLOSURE_NO_SHADOW_CONTAINERS: Record<string, true> = {
+ error: true, errors: true, metadata: true, message: true, note: true,
+};
+
+/**
+ * Deny-by-default disclosure projection. Only fixed, non-identifying wrapper
+ * values and structural keys survive. Field names from upstream are not
+ * echoed: an upstream object may itself use an identifier as a key.
+ */
+export function projectDisclosure(payload: unknown, output?: OutputDeclaration, collectText = false): {
+ projected: Record<string, unknown>;
+ candidates: Array<Record<string, string>>;
+} {
+ const rules = output?.rules ?? [];
+ assertRootedRules(rules);
+ const withheld: Record<string, number> = {};
+ const candidates: Array<Record<string, string>> = [];
+ const count = (name: string) => { withheld[name] = (withheld[name] ?? 0) + 1; };
+
+ // A classified text field can be a structured transcript. Only its text and
+ // comment leaves are eligible; speaker labels, URLs and other metadata are not.
+ function candidateText(value: unknown, out: string[]): void {
+  if (typeof value === 'string') {
+   const text = value.trim();
+   if (!text || /^(?:https?:|data:|file:)/i.test(text)) return;
+   if (text.startsWith('```')) return;
+   if (text.startsWith('{') || text.startsWith('[')) {
+    try { candidateText(JSON.parse(text), out); } catch { /* ambiguous structured text is not sent */ }
+    return;
+   }
+   out.push(value);
+  } else if (Array.isArray(value)) {
+   for (const item of value) {
+    if (item && typeof item === 'object') candidateText(item, out);
+   }
+  } else if (value && typeof value === 'object') {
+   const record = value as Record<string, unknown>;
+   if (record.success === false || record.ok === false || record.isError === true || record.error != null) return;
+   for (const [key, child] of Object.entries(value)) {
+    if ((key === 'text' || key === 'comment') && typeof child === 'string') candidateText(child, out);
+    else if ((key === 'segments' || key === 'call-intelligence-segments') && Array.isArray(child)) candidateText(child, out);
+   }
+  }
+ }
+
+ function walk(value: unknown, path: string, resource: string | undefined, root = false, reviewable = collectText && output !== undefined): unknown {
+  if (Array.isArray(value)) {
+   const itemPath = path ? `${path}[]` : '[]';
+   const itemResource = findResourceForPath(rules, itemPath);
+   // Every array dimension must have its own declaration. Never inherit a
+   // resource or eligibility into an undeclared nested array.
+   const itemDeclared = rules.some((rule) => {
+    if (pathMatchesRule(rule.path, itemPath)) return true;
+    const segments = rule.path.split('.');
+    return segments.slice(1).some((_, index) => pathMatchesRule(segments.slice(0, index + 1).join('.'), itemPath));
+   });
+   return value.flatMap((item) => {
+    if (item === null || typeof item !== 'object') { count('unreviewed'); return []; }
+    return [walk(item, itemPath, itemResource, false, reviewable && itemDeclared)];
+   });
+  }
+  if (value === null || typeof value !== 'object') { count('unreviewed'); return undefined; }
+  const result: Record<string, unknown> = {};
+  const texts: string[] = [];
+  const objResource = findResourceForPath(rules, path) ?? resource;
+  const record = value as Record<string, unknown>;
+  const canReview = reviewable && record.success !== false && record.ok !== false && record.isError !== true && record.error == null;
+  for (const [key, child] of Object.entries(value)) {
+   const propPath = path ? `${path}.${key}` : key;
+   const declaration = keyDeclaration(rules, NS_RESOURCE_FIELDS, propPath, objResource, key);
+   const field = declaration.fieldRule ?? declaration.tableField;
+   const nameKind = Object.hasOwn(UNAMBIGUOUS_CONTENT_NAMES, key) ? UNAMBIGUOUS_CONTENT_NAMES[key] : undefined;
+   const contentKind = field?.class === 'content' ? field.kind : nameKind;
+   if (contentKind !== undefined) {
+    count(contentKind);
+    if (canReview && field?.class === 'content' && field.media === 'text' && Object.hasOwn(DISCLOSURE_TEXT_NAMES, key)) candidateText(child, texts);
+    continue;
+   }
+   if (root && (key === 'success' || key === 'ok') && typeof child === 'boolean') {
+    result[key] = child;
+    continue;
+   }
+   if (child !== null && typeof child === 'object') {
+    const explicitResource = rules.some((rule) => 'resource' in rule && pathMatches(rule.path, propPath));
+    const childReviewable = canReview && declaration.structural && (field === undefined || explicitResource) &&
+     !Object.hasOwn(DISCLOSURE_NO_SHADOW_CONTAINERS, key);
+    const projected = walk(child, propPath, findResourceForPath(rules, propPath) ?? objResource, false, childReviewable);
+    if (Object.hasOwn(DISCLOSURE_CONTAINERS, key)) result[key] = projected;
+    else count('unreviewed');
+   } else {
+    count('unreviewed');
+   }
+  }
+  if (texts.length > 0) {
+   candidates.push(Object.fromEntries(texts.map((text, index) => [`text_${index + 1}`, text])));
+  }
+  return result;
+ }
+
+ const result = walk(payload, '', undefined, true);
+ const projected = result && typeof result === 'object' && !Array.isArray(result)
+  ? result as Record<string, unknown>
+  : { data: result };
+ projected._withheld = withheld;
+ return { projected, candidates };
+}

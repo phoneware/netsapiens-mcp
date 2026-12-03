@@ -19,6 +19,7 @@ import { createOAuthMetadata, mcpAuthRouter } from '@modelcontextprotocol/sdk/se
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
 import { getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { loadConfig, registerTools } from './index.js';
+import { disclosureEnabled, readDisclosureConfig } from './governance/disclosure.js';
 import { NetSapiensClient } from './netsapiens-client.js';
 import { isCrossSitePost, MFA_ATTEMPT_LIMIT, NetSapiensAuthProvider, validateReplayAudience } from './auth/netsapiens-auth-provider.js';
 import { ServerError, InvalidTokenError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
@@ -586,6 +587,7 @@ function wireApp(
    },
    netsapiens: indexedNetsapiens,
    ...(access === undefined ? {} : { accessRegistry: 'enforced' as const }),
+   ...(readDisclosureConfig().mode === 'off' ? {} : { disclosureReview: { mode: readDisclosureConfig().mode } }),
    });
   } catch (err) {
    console.error('ERROR IN /health:', err);
@@ -939,7 +941,7 @@ async function createAuthenticatedMcpServer(
  registerTools(server, guardedClient, userRole, userIdentity, availabilityContext, access);
 
  server.onerror = (error) => {
-  logger.error('[MCP Error]', { error: String(error) });
+  logger.error('[MCP Error]', disclosureEnabled() ? {} : { error: String(error) });
  };
 
  return { server, client: guardedClient, availabilityContext, versionInfo, recovery };

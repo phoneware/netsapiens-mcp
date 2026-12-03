@@ -19,6 +19,7 @@
  *   - registry: main() with the access registry configured, against the fake NetSapiens and the fake registry. Every refusal is asserted with zero NetSapiens requests; the leg needs the 'registry' name and no other leg.
  *       REGISTRY_E2E_COLLECT=1 keeps the registry leg going past a failed row and lists every row that failed (revert-proof runs). The default stops at the first failure.
  *       REGISTRY_E2E_ALLOW_ALL=1 makes the fake registry allow everything (the positive control: refusal rows must then fail).
+ *   - disclosure: packed MCP server, fake NetSapiens and fake Jev, including off, withhold and shadow.
  */
 
 import { spawn, execSync } from 'node:child_process';
@@ -1371,6 +1372,15 @@ async function main() {
     execSync('npm init -y', { cwd: tempDir, stdio: 'pipe' });
       const install = await runCommand('npm', ['install', '--legacy-peer-deps', targetPkg], { cwd: tempDir });
       if (install.status !== 0) throw new Error(`Consumer install failed:\n${install.stdout}\n${install.stderr}`);
+    }
+
+    if (opts.legs.includes('disclosure')) {
+      const proof = await runCommand(process.execPath, [
+        path.join(repoRoot, 'scripts/disclosure-e2e.mjs'),
+        path.join(tempDir, 'node_modules/netsapiens-mcp'),
+      ], { cwd: tempDir });
+      if (proof.status !== 0) fail('disclosure', 'packed-mcp', `${proof.stdout}\n${proof.stderr}`);
+      pass('disclosure', 'packed-mcp');
     }
 
     if (opts.legs.includes('mfa')) {
