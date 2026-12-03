@@ -215,11 +215,17 @@ export class NetSapiensClient {
       if (retried) return retried;
     }
 
-    logger.warn('NetSapiens API request', {
-      method: err.config?.method?.toUpperCase(),
-      ...(disclosureEnabled() ? {} : { url: err.config?.url, ...describeRequest(err.config) }),
-      status,
-    });
+    if (disclosureEnabled()) {
+      logger.warn('NetSapiens API request', { method: err.config?.method?.toUpperCase(), status });
+    } else {
+      logger.warn('NetSapiens API request', {
+        method: err.config?.method?.toUpperCase(),
+        url: err.config?.url,
+        status,
+        error: nsMessage,
+        ...describeRequest(err.config),
+      });
+    }
     return Promise.reject(error);
   }
 

@@ -1038,21 +1038,33 @@ export async function handleToolCall(
    secretsScrubbed += projection.secrets;
   }
 
-  const ok = result !== null && result !== undefined && !(
-   parsedResult && (
-    parsedResult.success === false ||
-    (parsedResult.ok === false && parsedResult.error) ||
-    (typeof parsedResult.error === 'string' && !parsedResult.success)
-   )
-  );
+  let ok = true;
+  let errorMessage: string | undefined;
+  if (result === null || result === undefined) {
+   ok = false;
+   if (!disclosureEnabled()) errorMessage = `Tool '${toolName}' is not registered`;
+  } else if (parsedResult && typeof parsedResult === 'object') {
+   if (parsedResult.success === false) {
+    ok = false;
+    if (!disclosureEnabled()) errorMessage = parsedResult.error ? String(parsedResult.error) : 'Request failed';
+   } else if (parsedResult.ok === false && parsedResult.error) {
+    ok = false;
+    if (!disclosureEnabled()) errorMessage = String(parsedResult.error);
+   } else if (parsedResult.error && typeof parsedResult.error === 'string' && !parsedResult.success) {
+    ok = false;
+    if (!disclosureEnabled()) errorMessage = String(parsedResult.error);
+   }
+  }
 
-  const resolvedScope = CDR_SCOPE_TOOLS[toolName] ? cdrScope(args, userRole) : undefined;
+  const resolvedScope = (!disclosureEnabled() && typeof parsedResult?.scope === 'string' ? parsedResult.scope : undefined)
+   ?? (CDR_SCOPE_TOOLS[toolName] ? cdrScope(args, userRole) : undefined);
 
   const logContext: Record<string, unknown> = {
    ...(disclosureEnabled() ? { mode: process.env.MCP_DISCLOSURE_REVIEW } : { tool: toolName, role: userRole, username: userIdentity, argNames }),
    ok,
    durationMs,
   };
+  if (!disclosureEnabled() && !ok && errorMessage) logContext.error = errorMessage;
   if (!disclosureEnabled() && resolvedScope !== undefined) {
    logContext.scope = resolvedScope;
   }
@@ -1071,11 +1083,17 @@ export async function handleToolCall(
  } catch (err: unknown) {
   const durationMs = Date.now() - startTime;
   const resolvedScope = CDR_SCOPE_TOOLS[toolName] ? cdrScope(args, userRole) : undefined;
-  const logContext: Record<string, unknown> = {
-   ...(disclosureEnabled() ? { mode: process.env.MCP_DISCLOSURE_REVIEW } : { tool: toolName, role: userRole, username: userIdentity, argNames }),
-   ok: false,
-   durationMs,
-  };
+  const logContext: Record<string, unknown> = disclosureEnabled()
+   ? { mode: process.env.MCP_DISCLOSURE_REVIEW, ok: false, durationMs }
+   : {
+    tool: toolName,
+    role: userRole,
+    username: userIdentity,
+    argNames,
+    ok: false,
+    error: err instanceof McpError ? err.message : (err instanceof Error ? err.message : String(err)),
+    durationMs,
+   };
   if (!disclosureEnabled() && policy !== undefined) logContext.policyRevision = policy.revision;
   if (!disclosureEnabled() && err instanceof PolicyRefusedError) logContext.policyDenied = err.reason;
   if (!disclosureEnabled() && err instanceof OperationRefusedError) {

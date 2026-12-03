@@ -97,6 +97,12 @@ describe('disclosure review', () => {
   expect(() => readDisclosureConfig({ MCP_DISCLOSURE_REVIEW: 'unknown' })).toThrow(/MCP_DISCLOSURE_REVIEW/);
  });
 
+ it('uses process settings only when no explicit environment is supplied', () => {
+  vi.stubEnv('MCP_DISCLOSURE_REVIEW', 'withhold');
+  expect(readDisclosureConfig()).toEqual({ mode: 'withhold' });
+  expect(readDisclosureConfig({})).toEqual({ mode: 'off' });
+ });
+
  it.each(['00', '0'.repeat(31), '0'.repeat(33), 'g'.repeat(32), 'A'.repeat(32)])(
   'rejects malformed salt %s', (salt) => {
    expect(() => readDisclosureConfig({ ...shadowEnv, MCP_TYPESAFE_APPROVED_KEY_SALT_HEX: salt })).toThrow(/salt/);

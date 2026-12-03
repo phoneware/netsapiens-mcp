@@ -317,6 +317,50 @@ describe('Tool call arguments and scope resolution', () => {
     });
   });
 
+  it.each(['withhold', 'shadow'])('hides upstream error details in %s logs', async (mode) => {
+    vi.stubEnv('MCP_DISCLOSURE_REVIEW', mode);
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const infoSpy = vi.spyOn(logger, 'info').mockImplementation(() => {});
+    try {
+      const client = new NetSapiensClient({ apiUrl: 'https://example.com' });
+      // Axios keeps the response interceptors on a private handlers array.
+      const internals = client as unknown as {
+        client: { interceptors: { response: { handlers: Array<{ rejected: (err: unknown) => Promise<unknown> }> } } };
+      };
+      const handlers = internals.client.interceptors.response.handlers;
+      await expect(handlers[0].rejected({
+        response: { status: 401, data: { message: 'SECRET-upstream-message' } },
+        config: { method: 'get', url: '/SECRET-path' },
+      })).rejects.toBeDefined();
+      expect(warnSpy).toHaveBeenCalledWith('NetSapiens API request', { method: 'GET', status: 401 });
+
+      const fakeClient = { request: vi.fn(async () => ({ success: false, error: 'SECRET-response-body' })) };
+      await handleToolCall(fakeClient as never, 'recent_calls', {}, 'domain_admin');
+      await expect(handleToolCall(fakeClient as never, 'recent_calls', { SECRET_argument: 'x' }, 'domain_admin')).rejects.toThrow();
+      expect(JSON.stringify(infoSpy.mock.calls)).not.toContain('SECRET');
+      expect(JSON.stringify(warnSpy.mock.calls)).not.toContain('SECRET');
+    } finally {
+      warnSpy.mockRestore();
+      infoSpy.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('retains off-mode tool error details', async () => {
+    vi.stubEnv('MCP_DISCLOSURE_REVIEW', 'off');
+    const infoSpy = vi.spyOn(logger, 'info').mockImplementation(() => {});
+    try {
+      const fakeClient = { request: vi.fn(async () => ({ success: false, error: 'upstream-error' })) };
+      await handleToolCall(fakeClient as never, 'recent_calls', {}, 'domain_admin');
+      expect(infoSpy).toHaveBeenCalledWith('Tool call', expect.objectContaining({ ok: false, error: 'upstream-error' }));
+      await expect(handleToolCall(fakeClient as never, 'recent_calls', { unknown_arg: 'x' }, 'domain_admin')).rejects.toThrow();
+      expect(infoSpy).toHaveBeenCalledWith('Tool call', expect.objectContaining({ ok: false, error: expect.stringContaining('unknown_arg') }));
+    } finally {
+      infoSpy.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('a 401 Invalid Scope does not sign the user out; a 401 for a dead token does', async () => {
     const onUnauthorized = vi.fn(async () => { });
     const client = new NetSapiensClient({ apiUrl: 'https://example.com', apiToken: 't', onUnauthorized });

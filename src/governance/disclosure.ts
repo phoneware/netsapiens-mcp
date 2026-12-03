@@ -40,26 +40,36 @@ function verifyApprovedKey(key: string, salt: string, verifier: string): void {
 }
 
 /** No environment value supplied to an error is echoed, including a secret. */
-export function readDisclosureConfig(env: NodeJS.ProcessEnv = process.env): DisclosureConfig {
- const mode = env.MCP_DISCLOSURE_REVIEW ?? 'off';
+export function readDisclosureConfig(env?: NodeJS.ProcessEnv): DisclosureConfig {
+ const mode = (env === undefined ? process.env.MCP_DISCLOSURE_REVIEW : env.MCP_DISCLOSURE_REVIEW) ?? 'off';
  if (mode === 'off') return { mode };
  if (mode === 'withhold') return { mode };
  if (mode === 'enforce') throw new Error('ConfigError: disclosure enforcement requires an approved measured profile; none is available');
  if (mode !== 'shadow') throw new Error('ConfigError: MCP_DISCLOSURE_REVIEW must be off, withhold, shadow or enforce');
- const apiKey = env.MCP_TYPESAFE_API_KEY;
- const orgId = env.MCP_TYPESAFE_ORG_ID?.trim();
- const model = env.MCP_TYPESAFE_MODEL?.trim();
+ const shadowEnv = env ?? {
+  MCP_TYPESAFE_API_KEY: process.env.MCP_TYPESAFE_API_KEY,
+  MCP_TYPESAFE_ORG_ID: process.env.MCP_TYPESAFE_ORG_ID,
+  MCP_TYPESAFE_MODEL: process.env.MCP_TYPESAFE_MODEL,
+  MCP_TYPESAFE_BAA_SIGNED: process.env.MCP_TYPESAFE_BAA_SIGNED,
+  MCP_TYPESAFE_ZDR_ENABLED: process.env.MCP_TYPESAFE_ZDR_ENABLED,
+  MCP_TYPESAFE_APPROVED_KEY_SALT_HEX: process.env.MCP_TYPESAFE_APPROVED_KEY_SALT_HEX,
+  MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX: process.env.MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX,
+  MCP_TYPESAFE_TIMEOUT_MS: process.env.MCP_TYPESAFE_TIMEOUT_MS,
+ };
+ const apiKey = shadowEnv.MCP_TYPESAFE_API_KEY;
+ const orgId = shadowEnv.MCP_TYPESAFE_ORG_ID?.trim();
+ const model = shadowEnv.MCP_TYPESAFE_MODEL?.trim();
  if (!apiKey || !apiKey.trim() || !orgId || !model) throw new Error('ConfigError: shadow requires MCP_TYPESAFE_API_KEY, MCP_TYPESAFE_ORG_ID and MCP_TYPESAFE_MODEL');
- if (env.MCP_TYPESAFE_BAA_SIGNED !== 'true' || env.MCP_TYPESAFE_ZDR_ENABLED !== 'true') {
+ if (shadowEnv.MCP_TYPESAFE_BAA_SIGNED !== 'true' || shadowEnv.MCP_TYPESAFE_ZDR_ENABLED !== 'true') {
   throw new Error('ConfigError: shadow requires MCP_TYPESAFE_BAA_SIGNED=true and MCP_TYPESAFE_ZDR_ENABLED=true after independent verification for the key organization');
  }
- const salt = env.MCP_TYPESAFE_APPROVED_KEY_SALT_HEX;
- const verifier = env.MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX;
+ const salt = shadowEnv.MCP_TYPESAFE_APPROVED_KEY_SALT_HEX;
+ const verifier = shadowEnv.MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX;
  if (!salt || !/^[a-f0-9]{32}$/.test(salt) || !verifier || !/^[a-f0-9]{64}$/.test(verifier)) {
   throw new Error('ConfigError: shadow requires a 16-byte lowercase hex salt and a 32-byte lowercase hex scrypt verifier');
  }
  if (!/^jev-\d+\.\d+\.\d+$/.test(model)) throw new Error('ConfigError: MCP_TYPESAFE_MODEL must be a pinned jev-x.y.z version');
- const rawTimeout = env.MCP_TYPESAFE_TIMEOUT_MS ?? '5000';
+ const rawTimeout = shadowEnv.MCP_TYPESAFE_TIMEOUT_MS ?? '5000';
  if (!/^\d+$/.test(rawTimeout) || Number(rawTimeout) < 1 || Number(rawTimeout) > 5000) {
   throw new Error('ConfigError: MCP_TYPESAFE_TIMEOUT_MS must be an integer from 1 to 5000');
  }
