@@ -62,7 +62,7 @@ type Spec = {
 // The authority map from the planner: who runs what, with which token.
 const SPEC: Record<string, Spec> = {
   build: {
-    runsOn: 'ubicloud-standard-2',
+    runsOn: 'ubuntu-24.04',
     needs: [],
     permissions: { contents: 'read', checks: 'read' },
     checkouts: 1,
