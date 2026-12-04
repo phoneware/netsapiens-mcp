@@ -19,6 +19,7 @@
  *   - registry: main() with the access registry configured, against the fake NetSapiens and the fake registry. Every refusal is asserted with zero NetSapiens requests; the leg needs the 'registry' name and no other leg.
  *       REGISTRY_E2E_COLLECT=1 keeps the registry leg going past a failed row and lists every row that failed (revert-proof runs). The default stops at the first failure.
  *       REGISTRY_E2E_ALLOW_ALL=1 makes the fake registry allow everything (the positive control: refusal rows must then fail).
+ *       REGISTRY_E2E_DISCLOSURE_ONLY=1 runs the disclosure rows only, including the allow-all control when requested.
  *   - disclosure: packed MCP server, fake NetSapiens and fake Jev, including off, withhold and shadow.
  */
 
@@ -971,6 +972,7 @@ async function registryLeg(tempDir) {
     else pass('registry', 'disclosure on equals deployment withhold');
     if (offOutput !== unsetOutput) fail('registry', 'disclosure honored off equals deployment off', 'result bytes differ');
     else pass('registry', 'disclosure honored off equals deployment off');
+    if (process.env.REGISTRY_E2E_DISCLOSURE_ONLY === '1') return;
 
     // R1: the refusal is observable at the report endpoint, not only on the sign-in page.
     const reportMark = reg.reports.length;
