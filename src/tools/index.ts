@@ -14,6 +14,8 @@ import {
  ListToolsRequestSchema,
  McpError,
 } from '@modelcontextprotocol/sdk/types.js';
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
+import type { JsonSchemaType, JsonSchemaValidator } from '@modelcontextprotocol/sdk/validation';
 import { NetSapiensClient } from '../netsapiens-client.js';
 import { toolRegistry as v2ToolRegistry } from '../generated/registry.js';
 import { v1ToolRegistry } from '../generated/v1/registry.js';
@@ -22,7 +24,9 @@ import { ROLE_HIERARCHY, type UserRole } from '../auth/roles.js';
 import { isStatelessMode } from '../server-info.js';
 import type { AvailabilityContext, AvailabilityMeta } from '../netsapiens/availability.js';
 import { createGuardedClient, createOperationGate, OperationRefusedError, type ForeignTargets, type ForeignVerdict } from '../netsapiens/guarded-client.js';
-import type { AccessEnforcer, AccessIdentity } from '../access/types.js';
+import { MAX_FOREIGN_TENANTS, resolveTenantSelectors } from '../netsapiens/tenant-selectors.js';
+import { isDestructiveV1Action } from '../netsapiens/operation-key.js';
+import type { AccessEnforcer, AccessIdentity, OperationRef } from '../access/types.js';
 import { ALLOW_ALL, type CompiledPolicy } from '../access/policy.js';
 import type { ContentKind } from '../governance/types.js';
 import {
@@ -1193,10 +1197,13 @@ type AccessScope =
  | { readonly kind: 'closed'; readonly reason: string; readonly signature: string };
 
 /** The foreign-target judge of one signed-in person (spec D3 (b)): each explicit target's own registry decision. */
-function foreignTargets(access: AccessEnforcer, identity: AccessIdentity): ForeignTargets {
+export function foreignTargets(access: AccessEnforcer, identity: AccessIdentity): ForeignTargets {
+ const visited = new Set<string>();
  return {
   home: identity.tenant,
   judge: async (domain): Promise<ForeignVerdict> => {
+   if (!visited.has(domain) && visited.size >= MAX_FOREIGN_TENANTS) return { kind: 'refuse', reason: 'too_many_targets' };
+   visited.add(domain);
    const view = await access.evaluate(identity, { foreignTenant: domain });
    if (view.kind === 'allow') return { kind: 'allow', policy: view.policy };
    // A target that is not enrolled adds nothing. Every other refusal, and any reason not yet known, refuses it.
@@ -1206,37 +1213,101 @@ function foreignTargets(access: AccessEnforcer, identity: AccessIdentity): Forei
  };
 }
 
-/** Read all explicitly named domains through nested call_api wrappers without rejecting malformed input. */
-function namedDomains(name: string, args: unknown): string[] {
- const found = new Set<string>();
- const visited = new Set<object>();
- let currentName = name;
- let currentArgs = args;
- while (isRecord(currentArgs) && !visited.has(currentArgs)) {
-  visited.add(currentArgs);
-  const values = Array.isArray(currentArgs.domain) ? currentArgs.domain : [currentArgs.domain];
-  for (const value of values) {
-   if (typeof value !== 'string') continue;
-   const domain = value.trim().toLowerCase();
-   if (domain && domain !== '~') found.add(domain);
-  }
-  if (currentName !== 'call_api' || typeof currentArgs.tool_name !== 'string') break;
-  currentName = currentArgs.tool_name;
-  currentArgs = currentArgs.args;
+const schemaValidator = new AjvJsonSchemaValidator();
+const inputValidators = new Map<string, JsonSchemaValidator<unknown>>();
+
+/** Match the guarded client's v1 destructive-action interpretation. */
+function operationRef(key: string): OperationRef | undefined {
+ const v1 = /^v1:([^:]+):([^:]+)$/.exec(key);
+ if (v1) {
+  const [, object, action] = v1;
+  return isDestructiveV1Action(object, action)
+   ? { kind: 'v2', method: 'DELETE', key }
+   : { kind: 'v1', action, key };
  }
- return [...found];
+ const method = /^([A-Z]+) /.exec(key)?.[1];
+ return method ? { kind: 'v2', method, key } : undefined;
 }
 
-async function raiseNamedForeignDomains(name: string, args: unknown, scope: AccessScope): Promise<void> {
- if (scope.kind !== 'allow') return;
- for (const domain of namedDomains(name, args)) {
-  if (domain === scope.targets.home) continue;
+/** Validate every wrapper and target before a registry lookup or confirmation. */
+function validatedTenantCall(
+ name: string,
+ args: Record<string, unknown>,
+ userRole?: UserRole,
+ userIdentity?: string,
+ availabilityContext?: AvailabilityContext,
+): { names: string[]; domains: string[]; operations: OperationRef[] } {
+ const names: string[] = [];
+ const domains = new Set<string>();
+ const operations: OperationRef[] = [];
+ const mapping = buildNameMapping();
+ let currentName = name;
+ let currentArgs: unknown = args;
+ for (let depth = 0; depth <= 16; depth++) {
+  if (!isRecord(currentArgs)) throw new McpError(ErrorCode.InvalidParams, 'Invalid tool arguments.');
+  const curated = (getToolMode() === 'curated' || currentName === 'search_api' || currentName === 'call_api')
+   ? findCuratedTool(currentName, userRole, userIdentity, availabilityContext)
+   : undefined;
+  const registryKey = mapping.exposedToRegistry.get(currentName) ?? currentName;
+  const def = curated ? undefined : toolRegistry.get(registryKey);
+  const schema = curated?.schema ?? def?.schema;
+  if (!schema) throw new McpError(ErrorCode.MethodNotFound, 'Unknown tool.');
+  if (curated && userRole && ROLE_HIERARCHY[userRole] < ROLE_HIERARCHY[curated.minRole] && roleFilterEnabled()) {
+   throw new McpError(ErrorCode.InvalidParams, 'Tool is not permitted.');
+  }
+  if (def && !roleAllows(userRole, registryKey)) throw new McpError(ErrorCode.InvalidParams, 'Tool is not permitted.');
   try {
-   const verdict = await scope.targets.judge(domain);
-   // An enrolled allow with no override contributes the deployment method.
-   if (verdict.kind === 'allow' && verdict.policy !== undefined) raiseDomainDisclosure(verdict.policy.disclosure);
+   validateToolArguments(currentName, schema.inputSchema, currentArgs);
+   const cacheKey = `${curated ? 'curated' : 'generated'}:${schema.name}`;
+   let validate = inputValidators.get(cacheKey);
+   if (!validate) {
+    validate = schemaValidator.getValidator(schema.inputSchema as JsonSchemaType);
+    inputValidators.set(cacheKey, validate);
+   }
+   if (!validate(currentArgs).valid) throw new Error('Invalid arguments');
+   const operation = def?.operation;
+   const key = operation?.family === 'v1' ? v1OperationKeyOf(operation.key) : operation?.key;
+   for (const operationKey of curated?.operations ?? (key ? [key] : [])) {
+    const ref = operationRef(operationKey);
+    if (ref) operations.push(ref);
+   }
+   for (const domain of resolveTenantSelectors(key ?? '', [currentArgs])) {
+    domains.add(domain);
+    if (domains.size > MAX_FOREIGN_TENANTS) throw new Error('Too many targets');
+   }
   } catch {
-   // The operation gate will refuse an unavailable or unjudged target before sending.
+   throw new McpError(ErrorCode.InvalidParams, 'Invalid tool arguments.');
+  }
+  names.push(currentName);
+  if (currentName !== 'call_api') return { names, domains: [...domains], operations };
+  if (depth === 16 || typeof currentArgs.tool_name !== 'string') break;
+  currentName = currentArgs.tool_name;
+  currentArgs = currentArgs.args ?? {};
+ }
+ throw new McpError(ErrorCode.InvalidParams, 'Invalid nested tool call.');
+}
+
+/** Refuse denied or unavailable explicit tenants before exposing a confirmation. */
+async function admitNamedForeignDomains(domains: readonly string[], scope: AccessScope, promptOperations: readonly OperationRef[]): Promise<void> {
+ if (scope.kind !== 'allow') return;
+ for (const domain of domains) {
+  if (domain === scope.targets.home) continue;
+  let verdict: ForeignVerdict;
+  try {
+   verdict = await scope.targets.judge(domain);
+  } catch {
+   throw new McpError(ErrorCode.InvalidRequest, 'This operation is not permitted for this account.');
+  }
+  if (verdict.kind === 'refuse') throw new McpError(ErrorCode.InvalidRequest, 'This operation is not permitted for this account.');
+  // An enrolled allow with no override contributes the deployment method.
+  if (verdict.policy !== undefined) {
+   for (const operation of promptOperations) {
+    const decision = verdict.policy.operationDecision(operation);
+    if (!decision.allowed && (decision.reason === 'read_only' || decision.reason.startsWith('content:'))) {
+     throw new McpError(ErrorCode.InvalidRequest, 'This operation is not permitted for this account.');
+    }
+   }
+   raiseDomainDisclosure(verdict.policy.disclosure);
   }
  }
 }
@@ -1413,6 +1484,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
   const { name, arguments: args } = request.params;
   const callArgs = (args ?? {}) as Record<string, unknown>;
   return runDisclosureCall(deployment, undefined, domainOff, async () => {
+  let preflight: { names: string[]; domains: string[]; operations: OperationRef[] } | undefined;
+  if (access !== undefined) {
+   try {
+    preflight = validatedTenantCall(name, callArgs, userRole, userIdentity, availabilityContext);
+   } catch (error) {
+    if (error instanceof McpError) throw error;
+    throw new McpError(ErrorCode.InvalidParams, 'Invalid tool arguments.');
+   }
+  }
 
   let scope: AccessScope;
   try {
@@ -1426,10 +1506,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
    await observeScope(scope);
    if (scope.kind === 'closed') throw refusalFor(name, scope.reason);
    if (scope.kind === 'allow') {
-    const decision = scope.policy.toolDecision(name);
-    if (!decision.allowed) throw refusalFor(name, decision.reason, scope.policy.revision);
+    for (const requestedName of preflight?.names ?? [name]) {
+     const decision = scope.policy.toolDecision(requestedName);
+     if (!decision.allowed) throw refusalFor(requestedName, decision.reason, scope.policy.revision);
+    }
    }
-   await raiseNamedForeignDomains(name, callArgs, scope);
+   const mayPrompt = confirmDestructiveEnabled() && !disableDestructiveEnabled() && isToolDestructive(name);
+   await admitNamedForeignDomains(preflight?.domains ?? [], scope, mayPrompt ? preflight?.operations ?? [] : []);
    const target = disclosureEnabled() ? confirmationTarget(name, callArgs) : { name, args: callArgs };
    if (disclosureEnabled()) assertReviewableAction(target);
    const protectedDryRun = disclosureEnabled() && target.args.dry_run === true &&
