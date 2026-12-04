@@ -99,7 +99,7 @@ docker compose up -d
 
 The service will listen on port 3000 at `http://localhost:3000/mcp`.
 
-The unauthenticated `/health` endpoint reports available sign-in methods, effective MFA configuration readiness, and the MFA attempt limit in `signIn`, without exposing credentials. Process health remains independent of MFA readiness.
+The unauthenticated `/health` endpoint reports available sign-in methods, effective MFA configuration readiness, the MFA attempt limit, and deployment disclosure status without exposing credentials. Process health remains independent of MFA readiness.
 For a direct listener, forwarded IP headers are ignored. Set `MCP_TRUST_PROXY_HOPS=1` only when every request reaches the server through one trusted proxy that controls those headers.
 Sign-in attempts share a store-backed limit across server instances. If the store cannot count an attempt, sign-in returns 503. Configure Firestore TTL on `<namespace>_rate_limits.ttlAt`; SQLite upgrades its database to schema 4, which older releases cannot open. Before upgrading SQLite, take and verify a SQLite-aware backup with writes quiesced. Roll back with a schema-4-compatible binary or restore that backup, accepting that writes made after the backup are lost.
 
@@ -119,7 +119,32 @@ This option rejects malformed configuration and cannot be combined with a custom
 
 ## Guardrails
 
-Guardrails are optional. Set `MCP_ACCESS_REGISTRY_URL` to have an access registry decide, for each person who signs in, which accounts may sign in, from which AI apps, which tools they may use, and which kinds of content the connector refuses: call recordings, transcripts, voicemail, message text, AI call summaries and fax pages. Read-only profiles and refusal of unclassified output are available. The registry can only narrow the settings you already have, and an unreachable registry fails closed. A content denial covers reads. With write access, a profile can still create destinations that carry content elsewhere, so regulated deployments should also deny write access. The registry is not HIPAA compliance and does not redact data. See [docs/access-registry.md](docs/access-registry.md) for what it enforces and what it does not.
+Guardrails are optional. Set `MCP_ACCESS_REGISTRY_URL` to have an access registry decide, for each person who signs in, which accounts may sign in, from which AI apps, which tools they may use, and which kinds of content the connector refuses: call recordings, transcripts, voicemail, message text, AI call summaries and fax pages. Read-only profiles and refusal of unclassified output are available. The registry fails closed when unreachable. It can also select disclosure review per domain, including turning it off when the deployment permits that override. A content denial covers reads. With write access, a profile can still create destinations that carry content elsewhere, so regulated deployments should also deny write access. The registry is not HIPAA compliance and does not redact data. See [docs/access-registry.md](docs/access-registry.md).
+
+## Disclosure review
+
+With no disclosure settings and no domain override, disclosure review is off and adds no disclosure withholding to tool output. Access registry rules still apply when configured. `/health` and the startup log report `off`. In `withhold` mode, responses contain selected server-generated metadata and withheld counts rather than unreviewed fields, free text, identifiers, media, URLs or raw errors. In `shadow` mode, the same data remains withheld while eligible text is sent to TypeSafe for measurement. Model results never permit disclosure. `enforce` refuses startup until a measured profile is approved.
+
+Never send customer data or PHI to TypeSafe until the API key's organization has a signed BAA and zero data retention enabled. The connector checks operator attestations and the approved key verifier, but does not verify the agreement, retention setting or key organization.
+
+The disclosure settings are:
+
+| Setting | Purpose |
+|---|---|
+| `MCP_DISCLOSURE_REVIEW` | Deployment method: `off` (default), `withhold`, `shadow`, or `enforce`. |
+| `MCP_DISCLOSURE_REGISTRY_OFF` | `withhold` (default) keeps a protected deployment protected when a registry decision says `off`; `honor` permits that decision to turn review off. |
+| `MCP_TYPESAFE_API_KEY` | Bearer key required for shadow. |
+| `MCP_TYPESAFE_ORG_ID` | Key organization identifier, required for shadow and kept as an operator record. |
+| `MCP_TYPESAFE_MODEL` | Pinned `jev-x.y.z` model version required for shadow. |
+| `MCP_TYPESAFE_BAA_SIGNED` | Set to `true` only after verifying the key organization's signed BAA. |
+| `MCP_TYPESAFE_ZDR_ENABLED` | Set to `true` only after verifying zero data retention for that organization. |
+| `MCP_TYPESAFE_APPROVED_KEY_SALT_HEX` | Fresh, randomly generated 16-byte salt in lowercase hex for the key verifier. |
+| `MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX` | Lowercase hex scrypt verifier of the exact approved key. |
+| `MCP_TYPESAFE_TIMEOUT_MS` | Shadow request timeout, 1 to 5000 milliseconds, default 5000. |
+
+A registry decision with `disclosure: on` uses `withhold`. A decision with `disclosure: off` never sends text to TypeSafe and follows `MCP_DISCLOSURE_REGISTRY_OFF`. A decision without a setting uses the deployment method. If a call combines domains with different methods, it withholds rather than choosing either domain's preference. See the [reference](docs/reference.md#disclosure-review-optional) for the verifier parameters and [access registry contract](docs/access-registry.md) for the decision format.
+
+`/health` reports the deployment method, the registry override setting and configuration presence flags, not keys, organization identifiers, model values or verifier material. Domain decisions are resolved per call. This is not HIPAA de-identification and does not track information accumulated across a session.
 
 ## 🔌 Connecting MCP Clients
 

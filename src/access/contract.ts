@@ -47,6 +47,8 @@ export interface AccessPolicyV1 {
   readonly unclassifiedOutput: UnclassifiedOutput;
   /** An https URI, a segment:https URI, "loopback", or "*"; URIs have no userinfo, fragment or query. */
   readonly platforms: readonly string[];
+  /** Optional per-domain disclosure override. */
+  readonly disclosure?: 'on' | 'off';
 }
 
 export type AccessDecisionV1 =
@@ -116,6 +118,7 @@ const policySchema = z.object({
   content: contentSchema,
   unclassifiedOutput: z.enum(['deny', 'allow']),
   platforms: z.array(platformSchema).max(MAX_LIST_ENTRIES, `platform lists hold at most ${MAX_LIST_ENTRIES} entries`),
+  disclosure: z.enum(['on', 'off']).optional(),
 });
 
 const allowSchema = z.object({
@@ -140,6 +143,7 @@ const decisionSchema = z.discriminatedUnion('decision', [allowSchema, denySchema
 // Reads only the member that decides whether the body is rejected outright. z.object strips
 // everything else, so unknown members never reach decisionSchema.
 const criticalEnvelopeSchema = z.object({ critical: z.array(z.string()).optional() });
+const KNOWN_CRITICAL_MEMBERS: Readonly<Record<string, true>> = { disclosure: true };
 
 /**
  * The reason a deny keeps: its first 64 characters (code points), each printable ASCII or "?". An empty reason is
@@ -165,14 +169,17 @@ function decodeDecision(value: unknown): ParseRegistryDecisionResult {
     return failure('contract', describeIssues(envelope.error.issues));
   }
   const critical = envelope.data.critical ?? [];
-  if (critical.length > 0) {
-    return failure('critical', `registry marked ${critical.length} member(s) critical; this client understands none`);
+  if (critical.some((member) => !Object.hasOwn(KNOWN_CRITICAL_MEMBERS, member))) {
+    return failure('critical', 'registry names an unsupported critical member');
   }
 
   const parsed = decisionSchema.safeParse(value);
   if (!parsed.success) return failure('contract', describeIssues(parsed.error.issues));
   if (parsed.data.decision === 'deny') {
     return { ok: true, decision: { ...parsed.data, reason: sanitizeDenyReason(parsed.data.reason) } };
+  }
+  if (critical.includes('disclosure') && parsed.data.policy.disclosure !== 'on') {
+    return failure('contract', 'registry critical member does not match policy');
   }
   return { ok: true, decision: parsed.data };
 }

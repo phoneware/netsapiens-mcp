@@ -15,6 +15,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { assertAccessRegistryTransport } from './access/config.js';
 import type { AccessEnforcer } from './access/types.js';
 import { disclosureEnabled, readDisclosureConfig } from './governance/disclosure.js';
+import { disclosureStatus } from './governance/disclosure-status.js';
 import { normalizePlatformUrl } from './auth/platforms.js';
 import type { UserRole } from './auth/roles.js';
 import { createAvailabilityContext } from './netsapiens/availability.js';
@@ -195,6 +196,7 @@ export async function main(): Promise<void> {
   setUsageStore(stdioStore.usage);
 
   const config = loadConfig();
+  logger.info('Disclosure review', { method: disclosureStatus().method });
   const origin = new URL(config.netsapiens.apiUrl).origin;
   const versionInfo = await getVersionInfo(origin);
   const context = createAvailabilityContext(versionInfo);

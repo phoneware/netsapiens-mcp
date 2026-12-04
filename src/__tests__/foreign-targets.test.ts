@@ -6,14 +6,20 @@
  * the home. Every refusal asserts that no request reached the fake NetSapiens.
  */
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { McpError } from '@modelcontextprotocol/sdk/types.js';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { CallToolRequestSchema, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ContentKind } from '../access/contract.js';
 import { getToolCatalogView } from '../access/groups.js';
+import { normalizeIdentity } from '../access/identity.js';
 import { compilePolicy } from '../access/policy.js';
 import type { AccessView } from '../access/types.js';
+import { currentDisclosureMethod, raiseDomainDisclosure, runDisclosureCall } from '../governance/disclosure.js';
 import { createOperationGate, type ForeignTargets } from '../netsapiens/guarded-client.js';
-import { ALL_CONTENT_ALLOWED, policyOf, startFake, type FakeNetSapiens } from './support/enforcement-harness.js';
+import { MAX_FOREIGN_TENANTS } from '../netsapiens/tenant-selectors.js';
+import { NetSapiensClient } from '../netsapiens-client.js';
+import { foreignTargets, registerAllTools } from '../tools/index.js';
+import { ALL_CONTENT_ALLOWED, authExtra, policyOf, standInServer, startFake, type FakeNetSapiens } from './support/enforcement-harness.js';
 import { allowView, createFakeEnforcer } from './support/fake-access-enforcer.js';
 import { connectClient, startMcpHttp, type ConnectedClient, type McpHttp } from './support/mcp-http.js';
 
@@ -38,6 +44,7 @@ afterAll(async () => {
 
 afterEach(async () => {
   while (open.length > 0) await open.pop()!.close();
+  vi.unstubAllEnvs();
 });
 
 /** A signed-in staff session at HOME, with the home view and the foreign views by tenant. */
@@ -56,7 +63,7 @@ const readDomain = (client: Client, domain: string) => client.callTool({ name: '
 const writeDomain = (client: Client, domain: string) =>
   client.callTool({ name: 'call_api', arguments: { tool_name: 'post_domains_by_domain_users_by_user_calls', args: { domain, user: '1001' } } });
 const transcriptsOf = (client: Client, domain: string) =>
-  client.callTool({ name: 'call_api', arguments: { tool_name: 'get_domains_by_domain_transcriptions', args: { domain } } });
+  client.callTool({ name: 'call_api', arguments: { tool_name: 'get_domains_by_domain_transcriptions', args: { domain, id: 1, date: '202609', callid: 'fake-call' } } });
 
 function payloadOf(result: unknown): Record<string, unknown> {
   const content = (result as { content: Array<{ text: string }> }).content;
@@ -160,6 +167,54 @@ describe('G D3 (b) explicit foreign targets over HTTP', () => {
   });
 });
 
+describe('foreign target preflight and bounded lookup', () => {
+  it.each([
+    { kind: 'unavailable' } as AccessView,
+    { kind: 'deny', reason: 'foreign_access_denied' } as AccessView,
+    allowView(policyOf({ access: 'read' }), 'target-read-only'),
+  ])('refuses $kind before confirmation or upstream', async (targetView) => {
+    vi.stubEnv('MCP_DISCLOSURE_REVIEW', 'off');
+    vi.stubEnv('MCP_CONFIRM_DESTRUCTIVE', 'true');
+    const enforcer = createFakeEnforcer(homeAllowed());
+    enforcer.setForeign(TARGET, targetView);
+    const stand = standInServer();
+    registerAllTools(stand.server as unknown as Server, new NetSapiensClient({ apiUrl: fake.origin, apiToken: 'fake' }), 'domain_admin', undefined, undefined, enforcer);
+    const before = fake.requests.length;
+    await expect(stand.invoke(CallToolRequestSchema, { params: {
+      name: 'delete_user', arguments: { domain: TARGET, user: '1001' },
+    } }, authExtra(fake.origin))).rejects.toBeInstanceOf(McpError);
+    expect(stand.elicitInput).not.toHaveBeenCalled();
+    expect(fake.requests.length).toBe(before);
+  });
+
+  it('preserves un-enrolled targets, including a normal confirmation', async () => {
+    vi.stubEnv('MCP_DISCLOSURE_REVIEW', 'off');
+    vi.stubEnv('MCP_CONFIRM_DESTRUCTIVE', 'true');
+    const enforcer = createFakeEnforcer(homeAllowed());
+    const stand = standInServer();
+    registerAllTools(stand.server as unknown as Server, new NetSapiensClient({ apiUrl: fake.origin, apiToken: 'fake' }), 'domain_admin', undefined, undefined, enforcer);
+    const before = fake.requests.length;
+    await stand.invoke(CallToolRequestSchema, { params: {
+      name: 'delete_user', arguments: { domain: TARGET, user: '1001' },
+    } }, authExtra(fake.origin));
+    expect(stand.elicitInput).toHaveBeenCalledOnce();
+    expect(fake.requests.length).toBe(before + 1);
+  });
+
+  it('caps distinct foreign targets while permitting a later recheck of an admitted target', async () => {
+    const enforcer = createFakeEnforcer(homeAllowed());
+    const identity = normalizeIdentity({ nsApiUrl: fake.origin, domain: HOME, user: 'staff', scope: 'Office Manager' });
+    const targets = foreignTargets(enforcer, identity);
+    for (let i = 0; i < MAX_FOREIGN_TENANTS; i++) {
+      expect((await targets.judge(`domain-${i}.example`)).kind).toBe('allow');
+    }
+    expect(await targets.judge('excess.example')).toEqual({ kind: 'refuse', reason: 'too_many_targets' });
+    expect(enforcer.evaluations).toHaveLength(MAX_FOREIGN_TENANTS);
+    expect((await targets.judge('domain-0.example')).kind).toBe('allow');
+    expect(enforcer.evaluations).toHaveLength(MAX_FOREIGN_TENANTS + 1);
+  });
+});
+
 describe('G D3 (b) at the gate: breadth queries and the self sentinel', () => {
   /** A gate whose targets are judged by a recording judge that allows every target. */
   function gateRecording(judged: string[]) {
@@ -186,5 +241,63 @@ describe('G D3 (b) at the gate: breadth queries and the self sentinel', () => {
     await gate.admit({ kind: 'v2', method: 'GET', pathTemplate: '/domains', pathParams: undefined, queryParams: { domain: '~' } });
     await gate.admit({ kind: 'v2', method: 'GET', pathTemplate: '/domains', pathParams: undefined, queryParams: { domain: '' } });
     expect(judged).toEqual([]);
+  });
+  it.each(['GET /accesslog', 'GET /auditlog'])('judges both explicit filters of %s', async (key) => {
+    const judged: string[] = [];
+    await gateRecording(judged).admit({
+      kind: 'v2', method: 'GET', pathTemplate: key.slice(4), pathParams: undefined,
+      queryParams: { 'target-domain': 'TARGET.EXAMPLE', 'by-domain': 'actor.example' },
+    });
+    expect(judged).toEqual(['target.example', 'actor.example']);
+  });
+
+  it('refuses an unsupported selector instead of silently ignoring it', async () => {
+    const judged: string[] = [];
+    await expect(gateRecording(judged).admit({
+      kind: 'v2', method: 'GET', pathTemplate: '/domains/{domain}/cdrs',
+      pathParams: { domain: HOME }, queryParams: { 'target-domain': TARGET },
+    })).rejects.toBeInstanceOf(McpError);
+    expect(judged).toEqual([]);
+  });
+
+  it('judges both explicitly named v1 copy domains', async () => {
+    const judged: string[] = [];
+    await gateRecording(judged).admit({
+      kind: 'v1', object: 'address', action: 'copyEndpoint',
+      params: { original_domain: 'source.example', to_domain: 'destination.example' },
+    });
+    expect(judged).toEqual(['source.example', 'destination.example']);
+  });
+
+  it('reports enrolled disclosure decisions, including unset, but not un-enrolled or refused targets', async () => {
+    const values: Array<'on' | 'off' | undefined> = [];
+    const targets: ForeignTargets = {
+      home: HOME,
+      judge: async (domain) => {
+        if (domain === 'missing.example') return { kind: 'allow' };
+        if (domain === 'denied.example') return { kind: 'refuse', reason: 'denied' };
+        return {
+          kind: 'allow',
+          policy: compilePolicy(policyOf(domain === 'on.example' ? { disclosure: 'on' } : {}), getToolCatalogView(), 'foreign'),
+        };
+      },
+    };
+    const gate = createOperationGate({
+      policy: compilePolicy(policyOf(), getToolCatalogView(), 'home'), targets,
+      foreignStrip: new Set<ContentKind>(), foreignDisclosure: (value) => { values.push(value); raiseDomainDisclosure(value); },
+    });
+    const admit = (domain: string) => gate.admit({
+      kind: 'v2', method: 'GET', pathTemplate: '/domains/{domain}/cdrs',
+      pathParams: { domain }, queryParams: undefined,
+    });
+    await admit('on.example');
+    await runDisclosureCall('shadow', 'off', 'honor', async () => {
+      expect(currentDisclosureMethod()).toBe('off');
+      await admit('unset.example');
+      expect(currentDisclosureMethod()).toBe('withhold');
+    });
+    await admit('missing.example');
+    await expect(admit('denied.example')).rejects.toBeInstanceOf(McpError);
+    expect(values).toEqual(['on', undefined]);
   });
 });

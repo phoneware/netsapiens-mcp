@@ -1,12 +1,12 @@
 # Access registry: wire contract v1
 
-An access registry tells netsapiens-mcp which NetSapiens tenants, users, AI platforms and tools a deployment may expose. The registry is optional. When none is configured, the connector behaves exactly as it did before, and nothing in this document applies.
+An access registry tells netsapiens-mcp which NetSapiens tenants, users, AI platforms and tools a deployment may expose. The registry is optional. When none is configured, registry checks do not apply. Disclosure review is configured separately.
 
 This document is the contract. Any service that answers the request below with the response shape described here can serve as the registry. The contract is vendor-neutral: it names no operator, customer or AI product.
 
 ## Principles
 
-- **Narrow only.** The deployment's own guardrails run first and are the ceiling. The registry can remove capabilities. It cannot restore one the deployment disabled.
+- **Narrow only.** The deployment's own guardrails run first and are the ceiling. The registry can remove capabilities, not restore one the deployment disabled. The one exception is the disclosure override `off`, which lifts the deployment's disclosure withholding only when the deployment sets `MCP_DISCLOSURE_REGISTRY_OFF=honor`. See Disclosure override.
 - **Closed by default inside an enrolled tenant.** A tool is allowed only when an allow entry matches it. Use `["*"]` to allow every tool.
 - **Deny beats allow.** A deny entry that matches a tool removes it, whatever allow entries also match.
 - **Fail closed.** Anything the client cannot read as an authoritative decision is a registry error, and a registry error is never read as "not enrolled".
@@ -147,7 +147,7 @@ Any string is a valid reason, including the empty string and a string longer tha
 | `ttlSeconds` | An integer of at least 1. The client clamps it to 5 to 300 seconds. |
 | `reason` | Deny only. Any string, including an empty one. The client keeps a sanitized copy, as described under Decision response. |
 | `policy` | Allow only. Required. See Policy below. |
-| `critical` | An array of member names. Any non-empty array makes the whole response a contract error. |
+| `critical` | Optional array of member names. The known name is `disclosure`. An unknown name is a `critical` error. On an allow, `disclosure` requires `policy.disclosure: "on"` or the response is a `contract` error. A deny with only known names remains a deny. |
 | Any other member | Ignored. |
 
 A registry that adds a restriction this contract does not define must name it in `critical`. Ignoring an unknown member is safe only for members that do not restrict access. A client that does not understand a restriction would otherwise run without it.
@@ -161,6 +161,77 @@ A registry that adds a restriction this contract does not define must name it in
 | `content` | An object with all six kinds: `call_recording`, `transcript`, `voicemail`, `sms_text`, `ai_summary` and `fax_page`. Each is `deny`, `strip` or `allow`. A missing kind is a contract error. |
 | `unclassifiedOutput` | `deny` or `allow`. |
 | `platforms` | An array of at most 512 entries: an https URI, a `segment:` https URI, `loopback`, or `*`. See Platforms and redirect URIs. |
+| `disclosure` | Optional: `on` or `off`. Absent means the deployment setting applies. See Disclosure override. |
+
+### Disclosure override
+
+`disclosure` gives a domain the value `on` or `off`. Without a value, the domain gets the deployment's method, set by `MCP_DISCLOSURE_REVIEW`. Only a domain with no value, under a `shadow` deployment, is sent to the review service. Parsing `policy.disclosure` does not enforce it: enforcement arrives with the per-call disclosure method change in the same release.
+
+- `on` gives the domain the `withhold` method in every deployment. The domain never reaches the review service.
+- `off` never reaches the review service. With the default, `MCP_DISCLOSURE_REGISTRY_OFF=withhold`, it keeps the withholding of a `withhold` or `shadow` deployment. With `honor`, it gets the `off` method in every deployment.
+
+| Deployment method | Unset | `on` | `off`, default `withhold` | `off`, `honor` |
+|---|---|---|---|---|
+| `off` | `off` | `withhold` | `off` | `off` |
+| `withhold` | `withhold` | `withhold` | `withhold` | `off` |
+| `shadow` | `shadow` | `withhold` | `withhold` | `off` |
+
+When one call touches several domains, it uses the method they all share. If they differ, it uses `withhold`. The review service is called only when the call's method is `shadow`. A request naming no target domain follows the caller's own decision, including a query spanning multiple domains.
+
+A registry must always name `disclosure` in `critical` on an allow that sets `on`, and must omit the entry on an allow that sets `off` and on a deny. A build that reads the value accepts an `on` with or without the entry. Builds 3.2.0 and 3.3.0 ignore an `on` that lacks the entry, which is why the marker is required. See Versioning. Once parsed, `critical` is discarded.
+
+The `allow-disclosure-on.json` fixture is:
+
+```json
+{
+  "version": 1,
+  "decision": "allow",
+  "revision": "9f2c1e7a40b3d6e1",
+  "ttlSeconds": 60,
+  "policy": {
+    "tools": { "allow": ["@curated"], "deny": ["@destructive"] },
+    "access": "read",
+    "content": {
+      "call_recording": "deny",
+      "transcript": "deny",
+      "voicemail": "deny",
+      "sms_text": "deny",
+      "ai_summary": "deny",
+      "fax_page": "deny"
+    },
+    "unclassifiedOutput": "deny",
+    "platforms": ["https://ai.example.com/oauth/callback"],
+    "disclosure": "on"
+  },
+  "critical": ["disclosure"]
+}
+```
+
+The `allow-disclosure-off.json` fixture is:
+
+```json
+{
+  "version": 1,
+  "decision": "allow",
+  "revision": "9f2c1e7a40b3d6e1",
+  "ttlSeconds": 60,
+  "policy": {
+    "tools": { "allow": ["@curated"], "deny": ["@destructive"] },
+    "access": "read",
+    "content": {
+      "call_recording": "deny",
+      "transcript": "deny",
+      "voicemail": "deny",
+      "sms_text": "deny",
+      "ai_summary": "deny",
+      "fax_page": "deny"
+    },
+    "unclassifiedOutput": "deny",
+    "platforms": ["https://ai.example.com/oauth/callback"],
+    "disclosure": "off"
+  }
+}
+```
 
 ## Parsing entry points
 
@@ -186,12 +257,14 @@ Embedders that return `res.json()` MUST use `parseRegistryDecisionValue`. Client
 | Body parses to a JSON string, which a body encoded twice does | Registry error, class `contract`. |
 | Body over 64 KiB | Registry error, class `oversize`. |
 | Contract violation | Registry error, class `contract`. |
-| Non-empty `critical` | Registry error, class `critical`. |
+| Unknown name in `critical` | Registry error, class `critical`. |
 | A deny names an unknown group, or the policy is otherwise not enforceable | Policy error. The result is `unavailable`. |
 
-The fixtures in `src/__tests__/fixtures/access/` show each class. A valid decision is `allow.json` or `deny.json`. The invalid examples are:
+The fixtures in `src/__tests__/fixtures/access/` show each class. Valid decisions include `allow.json`, `deny.json`, `allow-disclosure-on.json` and `allow-disclosure-off.json`. The invalid examples are:
 
 - `invalid-critical.json`: names a restriction the client does not understand.
+- `invalid-disclosure-value.json`: uses a disclosure value other than `on` or `off`.
+- `invalid-disclosure-critical-mismatch.json`: marks disclosure critical without setting it to `on`.
 - `invalid-missing-decision.json`: has no decision.
 - `invalid-missing-content-kind.json`: omits the `fax_page` content kind.
 - `invalid-bad-access.json`: uses an access mode that is neither `read` nor `write`.
@@ -349,7 +422,8 @@ With the registry on, the decision is applied at each point where access is deci
 - **Tool calls.** A tool the decision does not allow is refused when it is named directly, when `call_api` names it, and when a generated tool is called in full mode. A refused call sends nothing to NetSapiens.
 - **NetSapiens requests.** Every request the connector sends passes an operation check before it leaves. The check refuses an operation the decision denies, whichever tool asked for it. Redirects are not followed, and a 3xx answer is an error.
 - **Results.** Fields of each content kind the decision denies or strips are removed from the result, and `_withheld` counts them by kind. Fields classified as internal are removed. With `unclassifiedOutput: deny`, a field that no declaration names is removed too.
-- **Explicit foreign targets.** A request that names another domain in a `domain` path or query parameter is also judged by that domain's own decision. A denied decision refuses the request. An allowed decision applies its denials to that request. A domain that is not enrolled adds nothing, and the caller's own decision still applies.
+- **Explicit foreign targets.** A request that names another domain through a supported selector in a path, query parameter, top-level request body or v1 parameter is also judged by that domain's own decision. A denied decision refuses the request. An allowed decision applies its denials to that request. A domain that is not enrolled adds nothing, and the caller's own decision still applies.
+- **Tenant selectors.** In registry mode, a selector must name a single domain. Wildcards, comma-separated domains, arrays and unsupported domain-shaped selectors are refused, including `target-domain: "*"` where NetSapiens would otherwise treat it as no filter. `~` still names the home domain. These checks apply even when disclosure review is off.
 
 ## Profiles and what a content denial covers
 
@@ -384,6 +458,12 @@ For a profile set up as described above, and only for the accounts and domains t
 
 ## Versioning
 
-This is version 1. A change that adds a restriction through a member must either ship as a new version or name the restriction in `critical`, so an older client fails closed on it. A change that adds a member which does not restrict access may ship within version 1.
+This is version 1. A change that adds a restriction through a member must either ship as a new version or name the restriction in `critical`, so that a client which does not understand the restriction refuses the response instead of ignoring it. A change that adds a member which does not restrict access may ship within version 1.
+
+Registry-enabled builds 3.2.0 and 3.3.0 both refuse any response whose `critical` list is not empty. A conforming `on` decision carries `critical: ["disclosure"]`, so to those builds it is a registry error, not an allow. For that domain, such a build uses its last known good decision only if one exists and its age is below the stale limit, `MAX_STALE`, which the deployment sets (600 seconds by default). Otherwise the domain is unavailable. Until the stale limit passes, that last known good decision may predate the `on`.
+
+Builds 3.2.0 and 3.3.0 do not read `policy.disclosure`. They treat an `on` without the `critical` marker as an unknown policy property and ignore it, so the domain is applied without the override. A registry must therefore always send the marker with `on`.
+
+Connectors before 3.2.0 have no registry client. They never consult the registry, so no registry decision reaches them, and a registry `on` has no effect on them.
 
 A new platform entry form may ship within version 1 because a client that predates it refuses the whole response. A registry must not send a form to a client that predates it: that client uses its last known good decision and then becomes unavailable.

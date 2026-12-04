@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CONTENT_KINDS, parseRegistryDecision, parseRegistryDecisionText, parseRegistryDecisionValue } from '../access/contract.js';
+import { ALLOW_ALL, compilePolicy } from '../access/policy.js';
 import * as lib from '../lib.js';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/access/', import.meta.url));
@@ -238,10 +239,89 @@ describe('registry decision parser', () => {
   });
 });
 
+describe('disclosure registry contract', () => {
+  it('parses allow-disclosure-on.json and drops the critical envelope', () => {
+    const text = readFileSync(`${FIXTURES}allow-disclosure-on.json`, 'utf8');
+    expect(parseRegistryDecisionText(text)).toEqual({
+      ok: true,
+      decision: allowWith({ policy: policyWith({ disclosure: 'on' }) }),
+    });
+  });
+
+  it('parses the off fixture and keeps the override', () => {
+    const text = readFileSync(`${FIXTURES}allow-disclosure-off.json`, 'utf8');
+    expect(parseRegistryDecisionText(text)).toEqual({
+      ok: true,
+      decision: allowWith({ policy: policyWith({ disclosure: 'off' }) }),
+    });
+  });
+
+  it.each([['missing', undefined], ['empty', []]])('honors on with %s critical', (_name, critical) => {
+    const body = allowWith({ policy: policyWith({ disclosure: 'on' }), critical });
+    expect(parseRegistryDecisionValue(body)).toEqual({
+      ok: true,
+      decision: allowWith({ policy: policyWith({ disclosure: 'on' }) }),
+    });
+  });
+
+  it.each([
+    ['absent', POLICY],
+    ['off', policyWith({ disclosure: 'off' })],
+  ])('rejects a critical disclosure entry when the value is %s', (_name, policy) => {
+    expect(parseRegistryDecisionValue(allowWith({ policy, critical: ['disclosure'] }))).toMatchObject({
+      ok: false,
+      errorClass: 'contract',
+    });
+  });
+
+  it.each(['withhold', '', null, 1, true, [], {}])('rejects invalid disclosure value %j', (disclosure) => {
+    const body = allowWith({ policy: policyWith({ disclosure }) });
+    expect(parseRegistryDecisionValue(body)).toMatchObject({ ok: false, errorClass: 'contract' });
+  });
+
+  it('reports an unknown critical name as critical before any other check', () => {
+    expect(parseRegistryDecisionValue(allowWith({
+      policy: policyWith({ disclosure: 'on' }),
+      critical: ['disclosure', 'policy.v2'],
+    }))).toMatchObject({ ok: false, errorClass: 'critical' });
+    expect(parseRegistryDecisionValue(without(denyWith({ critical: ['policy.v2'] }), 'reason')))
+      .toMatchObject({ ok: false, errorClass: 'critical' });
+  });
+
+  it.each(['__proto__', 'constructor', 'toString'])('rejects unknown critical name %s', (name) => {
+    expect(parseRegistryDecisionValue(allowWith({ critical: [name] })))
+      .toMatchObject({ ok: false, errorClass: 'critical' });
+  });
+
+  it('keeps a deny with only known critical members as a deny', () => {
+    expect(parseRegistryDecisionValue(denyWith({ critical: ['disclosure'] })))
+      .toEqual({ ok: true, decision: VALID_DENY });
+  });
+
+  it.each(['on', 'off'] as const)('keeps %s when compiling an accepted policy', (disclosure) => {
+    const result = parseRegistryDecisionValue(allowWith({ policy: policyWith({ disclosure }) }));
+    if (!result.ok || result.decision.decision !== 'allow') throw new Error('expected an allow decision');
+    const catalog = { lookupTool: () => undefined, lookupOperation: () => undefined };
+    expect(compilePolicy(result.decision.policy, catalog, 'rev').disclosure).toBe(disclosure);
+  });
+
+  it('leaves the unconfigured policy without a disclosure property', () => {
+    expect(ALLOW_ALL.disclosure).toBeUndefined();
+    expect(Object.hasOwn(ALLOW_ALL, 'disclosure')).toBe(false);
+  });
+});
+
 describe('wire fixtures', () => {
   const files = readdirSync(FIXTURES)
     .filter((file) => file.endsWith('.json') && file !== 'segment-entries.json')
     .sort();
+
+  it('ships the disclosure fixtures', () => {
+    expect(files).toEqual(expect.arrayContaining([
+      'allow-disclosure-on.json', 'allow-disclosure-off.json',
+      'invalid-disclosure-value.json', 'invalid-disclosure-critical-mismatch.json',
+    ]));
+  });
 
   it('ships the fixtures the documentation quotes', () => {
     expect(files).toEqual(
@@ -286,6 +366,8 @@ describe('error messages carry no registry values', () => {
 
   it.each([
     ['policy.access', allowWith({ policy: policyWith({ access: HOSTILE }) })],
+    ['policy.disclosure', allowWith({ policy: policyWith({ disclosure: HOSTILE }) })],
+    ['critical name', allowWith({ critical: [HOSTILE] })],
     ['a content kind', allowWith({ policy: policyWith({ content: { ...CONTENT, transcript: HOSTILE } }) })],
     ['unclassifiedOutput', allowWith({ policy: policyWith({ unclassifiedOutput: HOSTILE }) })],
     ['decision', allowWith({ decision: HOSTILE })],

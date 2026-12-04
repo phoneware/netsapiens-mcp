@@ -79,7 +79,7 @@ Node 22.13 or later. On Node 22, Node marks `node:sqlite` experimental and print
 
 ### Access registry (optional)
 
-Set `MCP_ACCESS_REGISTRY_URL` and a registry decides, for each signed-in person, which accounts may sign in, from which AI apps, which tools they may use, whether they may write, and which content kinds the connector refuses. The registry can only narrow the settings above, and it fails closed. Unset, none of this applies. The contract, the policy grammar and the failure rules are in [access-registry.md](access-registry.md).
+Set `MCP_ACCESS_REGISTRY_URL` and a registry decides, for each signed-in person, which accounts may sign in, from which AI apps, which tools they may use, whether they may write, and which content kinds the connector refuses. The registry fails closed. It can also select disclosure review per domain, including turning it off when the deployment permits that override. Unset, none of this applies. The contract, the policy grammar and the failure rules are in [access-registry.md](access-registry.md).
 
 - **Content denial covers reads.** A profile that denies a content kind refuses the tools and NetSapiens operations that read or transmit it, and removes classified content fields from other results.
 - **Writes can route content elsewhere.** With write access, an administrator can create destinations that carry content outside the connector, such as forwarding, schedules, storage, push registrations, SMTP relays, queue agents and carrier URLs. The connector refuses the destinations it knows under a denied kind. No list of destinations can be complete.
@@ -89,7 +89,7 @@ Set `MCP_ACCESS_REGISTRY_URL` and a registry decides, for each signed-in person,
 
 ### Disclosure review (optional)
 
-`MCP_DISCLOSURE_REVIEW` defaults to `off`. In `withhold`, every role receives only selected server-generated metadata and withheld counts. Unreviewed fields, errors, non-JSON text, media and URLs are withheld. Existing access policies still apply.
+`MCP_DISCLOSURE_REVIEW` defaults to `off`. Without a domain override, an unset setting adds no disclosure withholding to tool output. Access registry rules still apply when configured. For calls using `withhold`, every role receives only selected server-generated metadata and withheld counts. Unreviewed fields, errors, non-JSON text, media and URLs are withheld. Existing access policies still apply.
 
 Protected mode refuses `find_and_call` because its selected match is withheld. It also refuses non-dry-run `deprovision_user` and `deprovision_call_queue` because their targets depend on hidden plans. Dry runs remain available when destructive tools are enabled, with their data withheld. When `MCP_CONFIRM_DESTRUCTIVE=true`, protected mode refuses write and unclassified actions rather than exposing arguments in a confirmation or accepting an incomplete one. Off-mode confirmation behavior is unchanged.
 
@@ -97,7 +97,9 @@ Protected mode refuses `find_and_call` because its selected match is withheld. I
 
 Generate a fresh salt with a cryptographic random generator such as Node's `randomBytes(16)` and do not reuse it across deployments. Store the verifier with appropriate access controls.
 
-`enforce` refuses startup because no measured profile has been approved. This gate does not track information accumulated across a session and does not establish HIPAA de-identification. Role-specific disclosure settings are not available.
+An access registry may set `disclosure: on` or `disclosure: off` for a domain. `on` uses `withhold` even when the deployment is off or in shadow. `off` never sends text to TypeSafe: it turns review off when the deployment is off or `MCP_DISCLOSURE_REGISTRY_OFF=honor`, and otherwise uses `withhold`. An unset domain value uses the deployment method. For calls combining domains with different methods, the connector uses `withhold`. Other access decisions remain in force.
+
+`enforce` refuses startup because no measured profile has been approved. This gate does not track information accumulated across a session and does not establish HIPAA de-identification. `/health` reports deployment-level disclosure status and presence flags only, not secret values. Domain overrides are resolved per call.
 
 ## Configuration Reference
 
@@ -140,7 +142,8 @@ Generate a fresh salt with a cryptographic random generator such as Node's `rand
 | `MCP_STATELESS` | http | No | None | Control HTTP session mode. |
 | `MCP_TOKEN_LIFETIME_HOURS` | http | No | `168` | Issued token lifetime in hours. |
 | `MCP_READ_ONLY` | http, stdio | No | `false` | Disable modifying tools. |
-| `MCP_DISCLOSURE_REVIEW` | http, stdio | No | `off` | off preserves tool output; withhold removes unreviewed data; shadow also sends eligible text to TypeSafe without releasing it; enforce refuses startup until a measured profile is approved. |
+| `MCP_DISCLOSURE_REVIEW` | http, stdio | No | `off` | off preserves tool output when no domain override applies; withhold removes unreviewed data; shadow also sends eligible text to TypeSafe without releasing it; enforce refuses startup until a measured profile is approved. |
+| `MCP_DISCLOSURE_REGISTRY_OFF` | http, stdio | No | `withhold` | withhold keeps deployment withholding for a registry off value; honor permits that value to turn withholding off. Either value prevents TypeSafe review for the domain. |
 | `MCP_TYPESAFE_API_KEY` | http, stdio | No | None | TypeSafe bearer key, required only for shadow. |
 | `MCP_TYPESAFE_APPROVED_KEY_SALT_HEX` | http, stdio | No | None | Shadow requires a randomly generated, deployment-specific 16-byte salt in lowercase hex for the approved key verifier. |
 | `MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX` | http, stdio | No | None | Shadow requires a lowercase hex scrypt verifier of the exact approved API key; a match does not verify BAA, zero retention or organization claims. |

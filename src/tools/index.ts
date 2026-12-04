@@ -22,10 +22,15 @@ import { ROLE_HIERARCHY, type UserRole } from '../auth/roles.js';
 import { isStatelessMode } from '../server-info.js';
 import type { AvailabilityContext, AvailabilityMeta } from '../netsapiens/availability.js';
 import { createGuardedClient, createOperationGate, OperationRefusedError, type ForeignTargets, type ForeignVerdict } from '../netsapiens/guarded-client.js';
-import type { AccessEnforcer, AccessIdentity } from '../access/types.js';
+import { MAX_FOREIGN_TENANTS, resolveTenantSelectors } from '../netsapiens/tenant-selectors.js';
+import { isDestructiveV1Action } from '../netsapiens/operation-key.js';
+import type { AccessEnforcer, AccessIdentity, OperationRef } from '../access/types.js';
 import { ALLOW_ALL, type CompiledPolicy } from '../access/policy.js';
 import type { ContentKind } from '../governance/types.js';
-import { disclosureEnabled, protectToolResult, readDisclosureConfig } from '../governance/disclosure.js';
+import {
+ currentDisclosureMethod, disclosureEnabled, protectToolResult, raiseDomainDisclosure,
+ readDisclosureConfig, readDisclosureDomainOff, runDisclosureCall, type DisclosureConfig,
+} from '../governance/disclosure.js';
 
 function multipartAlternative(toolName: string): string {
  if (/greeting/.test(toolName)) {
@@ -889,7 +894,13 @@ export async function handleToolCall(
 ): Promise<unknown> {
  const enforced = policy !== undefined && policy !== ALLOW_ALL;
  const foreignStrip = new Set<ContentKind>();
- const gate = enforced ? createOperationGate({ policy, targets, foreignStrip }) : undefined;
+ const gate = enforced ? createOperationGate({
+  policy, targets, foreignStrip,
+  foreignDisclosure: (value) => {
+   raiseDomainDisclosure(value);
+   if (disclosureEnabled()) assertProtectedAction(confirmationTarget(toolName, args));
+  },
+ }) : undefined;
  const guardedClient = gate !== undefined
   ? createGuardedClient(client, availabilityContext, { gate })
   : availabilityContext ? createGuardedClient(client, availabilityContext) : client;
@@ -1060,7 +1071,7 @@ export async function handleToolCall(
    ?? (CDR_SCOPE_TOOLS[toolName] ? cdrScope(args, userRole) : undefined);
 
   const logContext: Record<string, unknown> = {
-   ...(disclosureEnabled() ? { mode: process.env.MCP_DISCLOSURE_REVIEW } : { tool: toolName, role: userRole, username: userIdentity, argNames }),
+   ...(disclosureEnabled() ? { mode: currentDisclosureMethod() } : { tool: toolName, role: userRole, username: userIdentity, argNames }),
    ok,
    durationMs,
   };
@@ -1084,7 +1095,7 @@ export async function handleToolCall(
   const durationMs = Date.now() - startTime;
   const resolvedScope = CDR_SCOPE_TOOLS[toolName] ? cdrScope(args, userRole) : undefined;
   const logContext: Record<string, unknown> = disclosureEnabled()
-   ? { mode: process.env.MCP_DISCLOSURE_REVIEW, ok: false, durationMs }
+   ? { mode: currentDisclosureMethod(), ok: false, durationMs }
    : {
     tool: toolName,
     role: userRole,
@@ -1184,10 +1195,13 @@ type AccessScope =
  | { readonly kind: 'closed'; readonly reason: string; readonly signature: string };
 
 /** The foreign-target judge of one signed-in person (spec D3 (b)): each explicit target's own registry decision. */
-function foreignTargets(access: AccessEnforcer, identity: AccessIdentity): ForeignTargets {
+export function foreignTargets(access: AccessEnforcer, identity: AccessIdentity): ForeignTargets {
+ const visited = new Set<string>();
  return {
   home: identity.tenant,
   judge: async (domain): Promise<ForeignVerdict> => {
+   if (!visited.has(domain) && visited.size >= MAX_FOREIGN_TENANTS) return { kind: 'refuse', reason: 'too_many_targets' };
+   visited.add(domain);
    const view = await access.evaluate(identity, { foreignTenant: domain });
    if (view.kind === 'allow') return { kind: 'allow', policy: view.policy };
    // A target that is not enrolled adds nothing. Every other refusal, and any reason not yet known, refuses it.
@@ -1195,6 +1209,98 @@ function foreignTargets(access: AccessEnforcer, identity: AccessIdentity): Forei
    return { kind: 'refuse', reason: view.kind === 'deny' ? view.reason : 'unavailable' };
   },
  };
+}
+
+
+/** Match the guarded client's v1 destructive-action interpretation. */
+function operationRef(key: string): OperationRef | undefined {
+ const v1 = /^v1:([^:]+):([^:]+)$/.exec(key);
+ if (v1) {
+  const [, object, action] = v1;
+  return isDestructiveV1Action(object, action)
+   ? { kind: 'v2', method: 'DELETE', key }
+   : { kind: 'v1', action, key };
+ }
+ const method = /^([A-Z]+) /.exec(key)?.[1];
+ return method ? { kind: 'v2', method, key } : undefined;
+}
+
+/** Validate every wrapper and target before a registry lookup or confirmation. */
+function validatedTenantCall(
+ name: string,
+ args: Record<string, unknown>,
+ userRole?: UserRole,
+ userIdentity?: string,
+ availabilityContext?: AvailabilityContext,
+): { names: string[]; domains: string[]; operations: OperationRef[] } {
+ const names: string[] = [];
+ const domains = new Set<string>();
+ const operations: OperationRef[] = [];
+ const mapping = buildNameMapping();
+ let currentName = name;
+ let currentArgs: unknown = args;
+ for (let depth = 0; depth <= 16; depth++) {
+  if (!isRecord(currentArgs)) throw new McpError(ErrorCode.InvalidParams, 'Invalid tool arguments.');
+  const curated = (getToolMode() === 'curated' || currentName === 'search_api' || currentName === 'call_api')
+   ? findCuratedTool(currentName, userRole, userIdentity, availabilityContext)
+   : undefined;
+  const registryKey = mapping.exposedToRegistry.get(currentName) ?? currentName;
+  const def = curated ? undefined : toolRegistry.get(registryKey);
+  const schema = curated?.schema ?? def?.schema;
+  if (!schema) throw new McpError(ErrorCode.MethodNotFound, 'Unknown tool.');
+  if (curated && userRole && ROLE_HIERARCHY[userRole] < ROLE_HIERARCHY[curated.minRole] && roleFilterEnabled()) {
+   throw new McpError(ErrorCode.InvalidParams, 'Tool is not permitted.');
+  }
+  if (def && !roleAllows(userRole, registryKey)) throw new McpError(ErrorCode.InvalidParams, 'Tool is not permitted.');
+  try {
+   // Match the dispatcher's argument check and generated-tool defaulting, without adding schema requirements.
+   const effectiveArgs = def ? applySynchronousDefault(def, currentArgs) : currentArgs;
+   validateToolArguments(currentName, schema.inputSchema, effectiveArgs);
+   const operation = def?.operation;
+   const key = operation?.family === 'v1' ? v1OperationKeyOf(operation.key) : operation?.key;
+   for (const operationKey of curated?.operations ?? (key ? [key] : [])) {
+    const ref = operationRef(operationKey);
+    if (ref) operations.push(ref);
+   }
+   for (const domain of resolveTenantSelectors(key ?? '', [effectiveArgs])) {
+    domains.add(domain);
+    if (domains.size > MAX_FOREIGN_TENANTS) throw new Error('Too many targets');
+   }
+  } catch {
+   throw new McpError(ErrorCode.InvalidParams, 'Invalid tool arguments.');
+  }
+  names.push(currentName);
+  if (currentName !== 'call_api') return { names, domains: [...domains], operations };
+  if (depth === 16 || typeof currentArgs.tool_name !== 'string') break;
+  currentName = currentArgs.tool_name;
+  currentArgs = currentArgs.args ?? {};
+ }
+ throw new McpError(ErrorCode.InvalidParams, 'Invalid nested tool call.');
+}
+
+/** Refuse denied or unavailable explicit tenants before exposing a confirmation. */
+async function admitNamedForeignDomains(domains: readonly string[], scope: AccessScope, promptOperations: readonly OperationRef[]): Promise<void> {
+ if (scope.kind !== 'allow') return;
+ for (const domain of domains) {
+  if (domain === scope.targets.home) continue;
+  let verdict: ForeignVerdict;
+  try {
+   verdict = await scope.targets.judge(domain);
+  } catch {
+   throw new McpError(ErrorCode.InvalidRequest, 'This operation is not permitted for this account.');
+  }
+  if (verdict.kind === 'refuse') throw new McpError(ErrorCode.InvalidRequest, 'This operation is not permitted for this account.');
+  // An enrolled allow with no override contributes the deployment method.
+  if (verdict.policy !== undefined) {
+   for (const operation of promptOperations) {
+    const decision = verdict.policy.operationDecision(operation);
+    if (!decision.allowed && (decision.reason === 'read_only' || decision.reason.startsWith('content:'))) {
+     throw new McpError(ErrorCode.InvalidRequest, 'This operation is not permitted for this account.');
+    }
+   }
+   raiseDomainDisclosure(verdict.policy.disclosure);
+  }
+ }
 }
 
 /** Resolve escape-hatch calls so confirmation describes the action actually dispatched. */
@@ -1225,6 +1331,25 @@ function assertReviewableAction(target: { name: string; args: Record<string, unk
  }
 }
 
+/** Apply the protected action boundary again if an operation discovers another domain. */
+function assertProtectedAction(target: { name: string; args: Record<string, unknown> }): void {
+ assertReviewableAction(target);
+ const dryRun = target.args.dry_run === true &&
+  (target.name === 'deprovision_user' || target.name === 'deprovision_call_queue');
+ if (confirmDestructiveEnabled() && !dryRun && (isToolDestructive(target.name) || !isToolReadOnly(target.name))) {
+  throw new DisclosureActionRefused('This action cannot be safely confirmed under disclosure protection.');
+ }
+}
+
+function throwDispatchError(error: unknown, name: string): never {
+ if (disclosureEnabled()) {
+  if (error instanceof DisclosureActionRefused) throw error;
+  throw new McpError(error instanceof McpError ? error.code : ErrorCode.InternalError, 'Tool request failed.');
+ }
+ if (error instanceof McpError) throw error;
+ throw new McpError(ErrorCode.InternalError, `Error executing tool ${name}: ${error}`);
+}
+
 /**
  * Wires ListTools and CallTool handlers onto an MCP Server.
  *
@@ -1243,6 +1368,8 @@ export function registerAllTools(
  access?: AccessEnforcer,
 ): void {
  const disclosure = readDisclosureConfig();
+ const domainOff = readDisclosureDomainOff();
+ const { mode: deployment } = disclosure;
  const guardedClient = availabilityContext ? createGuardedClient(client, availabilityContext) : client;
  // Registry mode (E4 to E10). Without an enforcer every request is open, and none of this runs.
  let lastSignature: string | undefined;
@@ -1285,9 +1412,10 @@ export function registerAllTools(
 
  /** The refusal for a tool the access view does not allow. The reason is for the audit log; the client gets a generic message. */
  function refusalFor(name: string, reason: string, revision?: string): PolicyRefusedError {
-  logger.info('Tool call', disclosure.mode === 'off'
+  const method = currentDisclosureMethod();
+  logger.info('Tool call', method === 'off'
    ? { tool: name, role: userRole, username: userIdentity, ok: false, error: 'not permitted', policyDenied: reason, policyRevision: revision }
-   : { mode: disclosure.mode, ok: false, policyDenied: true });
+   : { mode: method, ok: false, policyDenied: true });
   return new PolicyRefusedError(name, reason);
  }
 
@@ -1346,32 +1474,52 @@ server.setRequestHandler(ListToolsRequestSchema, async (request, extra) => {
 server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
   const { name, arguments: args } = request.params;
   const callArgs = (args ?? {}) as Record<string, unknown>;
+  return runDisclosureCall(deployment, undefined, domainOff, async () => {
+  let preflight: { names: string[]; domains: string[]; operations: OperationRef[] } | undefined;
+  if (access !== undefined) {
+   try {
+    preflight = validatedTenantCall(name, callArgs, userRole, userIdentity, availabilityContext);
+   } catch (error) {
+    if (error instanceof McpError) throw error;
+    throw new McpError(ErrorCode.InvalidParams, 'Invalid tool arguments.');
+   }
+  }
 
+  let scope: AccessScope;
   try {
+   scope = await resolveAccess(extra);
+  } catch (error) {
+   throwDispatchError(error, name);
+  }
+  return runDisclosureCall(deployment, scope.kind === 'allow' ? scope.policy.disclosure : undefined, domainOff, async () => {
+   try {
    // Registry mode: the policy is checked before the confirmation prompt, so a refused tool never prompts (E6).
-   const scope = await resolveAccess(extra);
    await observeScope(scope);
    if (scope.kind === 'closed') throw refusalFor(name, scope.reason);
    if (scope.kind === 'allow') {
-    const decision = scope.policy.toolDecision(name);
-    if (!decision.allowed) throw refusalFor(name, decision.reason, scope.policy.revision);
+    for (const requestedName of preflight?.names ?? [name]) {
+     const decision = scope.policy.toolDecision(requestedName);
+     if (!decision.allowed) throw refusalFor(requestedName, decision.reason, scope.policy.revision);
+    }
    }
-   const target = disclosure.mode === 'off' ? { name, args: callArgs } : confirmationTarget(name, callArgs);
-   if (disclosure.mode !== 'off') assertReviewableAction(target);
-   const protectedDryRun = disclosure.mode !== 'off' && target.args.dry_run === true &&
+   const mayPrompt = confirmDestructiveEnabled() && !disableDestructiveEnabled() && isToolDestructive(name);
+   await admitNamedForeignDomains(preflight?.domains ?? [], scope, mayPrompt ? preflight?.operations ?? [] : []);
+   const target = disclosureEnabled() ? confirmationTarget(name, callArgs) : { name, args: callArgs };
+   if (disclosureEnabled()) assertReviewableAction(target);
+   const protectedDryRun = disclosureEnabled() && target.args.dry_run === true &&
     (target.name === 'deprovision_user' || target.name === 'deprovision_call_queue');
    // A protected prompt cannot reveal its target, and a redacted prompt
    // cannot authorize a write with informed consent. Treat unclassified
    // writes as requiring confirmation, including v1 escape-hatch actions.
    if (confirmDestructiveEnabled() && !protectedDryRun) {
-    if (disclosure.mode !== 'off' && (isToolDestructive(target.name) || !isToolReadOnly(target.name))) {
+    if (disclosureEnabled() && (isToolDestructive(target.name) || !isToolReadOnly(target.name))) {
      if (scope.kind === 'allow' && target.name !== name) {
       const decision = scope.policy.toolDecision(target.name);
       if (!decision.allowed) throw refusalFor(target.name, decision.reason, scope.policy.revision);
      }
      throw new DisclosureActionRefused('This action cannot be safely confirmed under disclosure protection.');
     }
-    if (disclosure.mode === 'off' && !disableDestructiveEnabled() && isToolDestructive(target.name)) {
+    if (!disclosureEnabled() && !disableDestructiveEnabled() && isToolDestructive(target.name)) {
      await elicitConfirmation(server, target.name, target.args);
     }
    }
@@ -1410,7 +1558,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
    if (result === null || result === undefined) {
     throw new McpError(ErrorCode.MethodNotFound, `Unknown tool: ${name}`);
    }
-   if (disclosure.mode !== 'off') {
+   const method = currentDisclosureMethod();
+   if (method !== 'off') {
+    let protectedConfig: Exclude<DisclosureConfig, { mode: 'off' }>;
+    if (method === 'shadow') {
+     if (!('apiKey' in disclosure)) throw new Error('Invalid disclosure configuration');
+     protectedConfig = disclosure;
+    } else {
+     protectedConfig = { mode: 'withhold' };
+    }
     const innerName = name === 'call_api' ? String(callArgs.tool_name ?? '') : name;
     const curated = (getToolMode() === 'curated' || innerName === 'search_api' || innerName === 'call_api')
      ? findCuratedTool(innerName, userRole, userIdentity, availabilityContext, scope.kind === 'allow' ? scope.policy : undefined)
@@ -1419,22 +1575,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const registryKey = mapping.exposedToRegistry.get(innerName) ?? innerName;
     const def = curated ? undefined : toolRegistry.get(registryKey);
     const declaration = curated?.output ?? projectionDeclaration(undefined, def);
-    const protectedResult = await protectToolResult(result, innerName, declaration, disclosure);
+    const protectedResult = await protectToolResult(result, innerName, declaration, protectedConfig);
     return withStructuredContent(protectedResult);
    }
    return withStructuredContent(result as { content: Array<{ type: 'text'; text: string }> });
-  } catch (error) {
-   if (disclosure.mode !== 'off') {
-    if (error instanceof DisclosureActionRefused) throw error;
-    throw new McpError(error instanceof McpError ? error.code : ErrorCode.InternalError, 'Tool request failed.');
+   } catch (error) {
+    throwDispatchError(error, name);
    }
-   if (error instanceof McpError) {
-    throw error;
-   }
-   throw new McpError(
-    ErrorCode.InternalError,
-    `Error executing tool ${name}: ${error}`,
-   );
-  }
+  });
+  });
  });
 }
