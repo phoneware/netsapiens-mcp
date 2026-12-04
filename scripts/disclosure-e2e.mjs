@@ -12,10 +12,14 @@ import { pathToFileURL } from 'node:url';
 const packageDir = resolve(process.argv[2] ?? '');
 const requireFromPackage = createRequire(`${packageDir}/package.json`);
 const loadSdk = (name) => import(pathToFileURL(requireFromPackage.resolve(`@modelcontextprotocol/sdk/${name}`)).href);
-const [{ Client }, { Server }, { InMemoryTransport }, { NetSapiensClient }, { registerAllTools }] = await Promise.all([
+const [{ Client }, { Server }, { InMemoryTransport }, { NetSapiensClient }, { registerAllTools },
+ { compilePolicy }, { getToolCatalogView }, { normalizeIdentity }] = await Promise.all([
  loadSdk('client/index.js'), loadSdk('server/index.js'), loadSdk('inMemory.js'),
  import(pathToFileURL(`${packageDir}/build/netsapiens-client.js`).href),
  import(pathToFileURL(`${packageDir}/build/tools/index.js`).href),
+ import(pathToFileURL(`${packageDir}/build/access/policy.js`).href),
+ import(pathToFileURL(`${packageDir}/build/access/groups.js`).href),
+ import(pathToFileURL(`${packageDir}/build/access/identity.js`).href),
 ]);
 const listeners = [];
 const clients = [];
@@ -79,12 +83,49 @@ try {
   MCP_TYPESAFE_APPROVED_KEY_SALT_HEX: testSalt, MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX: testVerifier,
   MCP_TYPESAFE_BAA_SIGNED: 'true', MCP_TYPESAFE_ZDR_ENABLED: 'true', MCP_TYPESAFE_TIMEOUT_MS: '1000',
  });
- async function connect(mode) {
+ function fakeEnforcer(home, foreign = {}) {
+  const view = (disclosure) => ({
+   kind: 'allow',
+   policy: compilePolicy({
+    tools: { allow: ['*'], deny: [] }, access: 'write', unclassifiedOutput: 'allow', platforms: ['*'],
+    content: { call_recording: 'allow', transcript: 'allow', voicemail: 'allow', sms_text: 'allow', ai_summary: 'allow', fax_page: 'allow' },
+    ...(disclosure === undefined ? {} : { disclosure }),
+   }, getToolCatalogView(), `proof-${disclosure ?? 'unset'}`),
+  });
+  const homeView = view(home);
+  const foreignViews = new Map(Object.entries(foreign).map(([domain, value]) => [domain, view(value)]));
+  const evaluations = [];
+  return {
+   evaluations,
+   identityFromAuthInfo(extra) {
+    if (extra === undefined) return undefined;
+    return normalizeIdentity({ nsApiUrl: extra.nsApiUrl, domain: extra.nsDomain, user: extra.nsUser, scope: extra.nsScope });
+   },
+   async evaluate(identity, options) {
+    evaluations.push({ tenant: identity.tenant, foreignTenant: options?.foreignTenant });
+    return options?.foreignTenant === undefined
+     ? homeView
+     : foreignViews.get(options.foreignTenant) ?? { kind: 'deny', reason: 'tenant_not_enrolled' };
+   },
+  };
+ }
+ async function connect(mode, enforcer, domainOff = 'withhold') {
   process.env.MCP_DISCLOSURE_REVIEW = mode;
+  process.env.MCP_DISCLOSURE_REGISTRY_OFF = domainOff;
   const server = new Server({ name: 'disclosure-proof', version: '1' }, { capabilities: { tools: {} } });
-  registerAllTools(server, new NetSapiensClient({ apiUrl: upstream, apiToken: 'fake-token' }), 'domain_admin', 'fake-user');
+  registerAllTools(server, new NetSapiensClient({ apiUrl: upstream, apiToken: 'fake-token' }), 'domain_admin', 'fake-user', undefined, enforcer);
   const client = new Client({ name: 'disclosure-consumer', version: '1' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  if (enforcer !== undefined) {
+   const send = clientTransport.send.bind(clientTransport);
+   clientTransport.send = (message, options) => send(message, {
+    ...options,
+    authInfo: {
+     token: 'fake', clientId: 'fake', scopes: [],
+     extra: { nsDomain: 'home.example', nsUser: 'fixture', nsScope: 'Office Manager', nsApiUrl: upstream },
+    },
+   });
+  }
   await server.connect(serverTransport);
   await client.connect(clientTransport);
   clients.push(client);
@@ -131,6 +172,46 @@ try {
  assert.equal(providerRequests, 4);
  assert.match(JSON.stringify(observed), /SECRET-single-array/);
  assert.doesNotMatch(JSON.stringify(observed), /SECRET-double-array/);
+
+ // A real packed compiler and catalog feed an in-process enforcer, with all network calls redirected to loopback fakes.
+ const homeCall = { name: 'recent_calls', arguments: { domain: 'home.example' } };
+ const unsetEnforcer = fakeEnforcer(undefined);
+ const shadowUnset = await connect('shadow', unsetEnforcer, 'honor');
+ const beforeUnset = providerRequests;
+ await shadowUnset.callTool(homeCall);
+ assert.equal(providerRequests - beforeUnset, 1, 'unset shadow domain must reach the fake reviewer');
+ assert.ok(unsetEnforcer.evaluations.some((entry) => entry.foreignTenant === undefined));
+ console.log('PASS disclosure: shadow unset domain makes one fake review request');
+
+ for (const [value, domainOff, withheldResult] of [
+  ['on', 'honor', true], ['off', 'honor', false], ['off', 'withhold', true],
+ ]) {
+  const enforcer = fakeEnforcer(value);
+  const client = await connect('shadow', enforcer, domainOff);
+  const before = providerRequests;
+  const result = JSON.stringify(await client.callTool(homeCall));
+  assert.equal(providerRequests - before, 0, `shadow ${value}/${domainOff} must not reach the fake reviewer`);
+  if (withheldResult) {
+   assert.doesNotMatch(result, /SECRET-|meta-/);
+   assert.match(result, /_withheld/);
+  } else {
+   assert.match(result, /SECRET-transcript/);
+   assert.match(result, /meta-caller/);
+  }
+  assert.ok(enforcer.evaluations.some((entry) => entry.foreignTenant === undefined));
+  console.log(`PASS disclosure: shadow ${value}/${domainOff} domain makes zero fake review requests`);
+ }
+ for (const value of ['on', 'off']) {
+  const enforcer = fakeEnforcer(undefined, { 'target.example': value });
+  const client = await connect('shadow', enforcer, 'honor');
+  const before = providerRequests;
+  const result = JSON.stringify(await client.callTool({ name: 'recent_calls', arguments: { domain: 'target.example' } }));
+  assert.equal(providerRequests - before, 0, `foreign shadow ${value} must not reach the fake reviewer`);
+  assert.doesNotMatch(result, /SECRET-|meta-/);
+  assert.match(result, /_withheld/);
+  assert.ok(enforcer.evaluations.some((entry) => entry.foreignTenant === 'target.example'));
+  console.log(`PASS disclosure: foreign shadow ${value} domain makes zero fake review requests`);
+ }
  process.env.MCP_CONFIRM_DESTRUCTIVE = 'true';
  process.env.MCP_CONFIRM_FALLBACK = 'allow';
  await assert.rejects(withhold.callTool({ name: 'end_call', arguments: { call_id: 'SECRET-call' } }), /cannot be safely confirmed/);
@@ -163,7 +244,7 @@ try {
   assert.notEqual(code, 0);
   assert.match(stderr, expected);
  }
- assert.equal(providerRequests, 4);
+ assert.equal(providerRequests, 5);
  console.log('PASS disclosure: packed MCP off, withhold, shadow, errors and local fake Jev');
 } finally {
  globalThis.fetch = originalFetch;
