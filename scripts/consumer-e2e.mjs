@@ -453,7 +453,7 @@ function registryInheritedEnv() {
   );
 }
 
-function registryChildEnv({ port, nsOrigin, storePath, toolMode, registry, confirm = false }) {
+function registryChildEnv({ port, nsOrigin, storePath, toolMode, registry, confirm = false, disclosureReview, registryOff }) {
   return {
     ...registryInheritedEnv(),
     MCP_TRANSPORT: 'http',
@@ -473,6 +473,8 @@ function registryChildEnv({ port, nsOrigin, storePath, toolMode, registry, confi
     MCP_TRUST_PROXY_HOPS: '1',
     MCP_TOOL_MODE: toolMode,
     ...(confirm ? { MCP_CONFIRM_DESTRUCTIVE: 'true' } : {}),
+    ...(disclosureReview === undefined ? {} : { MCP_DISCLOSURE_REVIEW: disclosureReview }),
+    ...(registryOff === undefined ? {} : { MCP_DISCLOSURE_REGISTRY_OFF: registryOff }),
     ...(registry === undefined
       ? {}
       : {
@@ -484,7 +486,7 @@ function registryChildEnv({ port, nsOrigin, storePath, toolMode, registry, confi
   };
 }
 
-async function startRegistryChild(tempDir, nsOrigin, name, { storePath, toolMode = 'curated', registry, confirm = false } = {}) {
+async function startRegistryChild(tempDir, nsOrigin, name, { storePath, toolMode = 'curated', registry, confirm = false, disclosureReview, registryOff } = {}) {
   const port = await getAvailablePort();
   const srv = await startMcpServerProcess(
     tempDir,
@@ -495,6 +497,8 @@ async function startRegistryChild(tempDir, nsOrigin, name, { storePath, toolMode
       toolMode,
       registry,
       confirm,
+      disclosureReview,
+      registryOff,
     }),
   );
   try {
@@ -847,6 +851,9 @@ async function registryLeg(tempDir) {
       'ns-zed': nsRecord('zed', 'unenrolled.example'),
       'ns-confirmdeny': nsRecord('confirmdeny', 'example.com'),
       'ns-confirmallow': nsRecord('confirmallow', 'example.com'),
+      'ns-proof-on': nsRecord('proof-on', 'example.com'),
+      'ns-proof-off': nsRecord('proof-off', 'example.com'),
+      'ns-proof-unset': nsRecord('proof-unset', 'example.com'),
     },
     routeModules: [
       {
@@ -895,6 +902,18 @@ async function registryLeg(tempDir) {
   reg.setDecision('partner-content.example', 'alice@example.com', decide('partner-content-1', { content: { call_recording: 'deny' } }));
   reg.setDecision('partner-read.example', 'alice@example.com', decide('partner-read-1', { access: 'read' }));
 
+  const disclosureDecision = (value) => allowDecision({
+    ttlSeconds: REGISTRY_TTL_SECONDS,
+    revision: `proof-${value ?? 'unset'}`,
+    policy: policy(value === undefined ? {} : { disclosure: value }),
+    ...(value === 'on' ? { critical: ['disclosure'] } : {}),
+  });
+  for (const value of ['on', 'off', 'unset']) {
+    const identity = nsRecord(`proof-${value}`, 'example.com');
+    reg.setDecision(identity.domain, identity.login, disclosureDecision(value === 'unset' ? undefined : value));
+  }
+  reg.setDecision('proof-foreign.example', nsRecord('proof-unset', 'example.com').login, disclosureDecision('on'));
+
   const registry = { url: reg.url, token: REGISTRY_BEARER, maxStaleSeconds: 2 };
   const children = [];
   const startChild = async (name, options = {}) => {
@@ -908,6 +927,50 @@ async function registryLeg(tempDir) {
     const primaryHealth = await (await fetch(`${primary.base}/health`)).json();
     if (primaryHealth.accessRegistry !== 'enforced') fail('registry', 'health', `accessRegistry is ${String(primaryHealth.accessRegistry)}; ${describeResponse({ status: 200, json: primaryHealth })}`);
     pass('registry', 'health reports accessRegistry enforced');
+
+    // Exercise disclosure through the installed package and the real registry wire, before the other registry rows.
+    // These rows also run first with REGISTRY_E2E_ALLOW_ALL so that dropping overrides is an observable failure.
+    const checkDisclosure = async (label, session, name, args, withheld, target = 'example.com') => {
+      const mark = fake.requests.length;
+      const res = await registryCall(session, name, args);
+      const result = res.json?.result;
+      const text = JSON.stringify(result ?? null);
+      if (res.status !== 200 || result === undefined || result.isError ||
+          !sentSince(fake, mark).some((line) => line.startsWith('GET ') && line.includes(`/domains/${target}/cdrs`))) {
+        fail('registry', label, `expected a successful call to the fake upstream, got ${describeResponse(res)}`);
+      }
+      if (withheld) {
+        if (text.includes('SECRET-') || text.includes('meta-') || !text.includes('_withheld')) {
+          fail('registry', label, 'expected a withheld result without fixture content or metadata');
+        }
+      } else if (!text.includes('SECRET-') || !text.includes('meta-') || text.includes('_withheld')) {
+        fail('registry', label, 'expected the original fixture content and metadata without withholding');
+      }
+      pass('registry', label);
+      return text;
+    };
+    const proofUnset = await openSessionAs(primary, 'ns-proof-unset');
+    const proofOn = await openSessionAs(primary, 'ns-proof-on');
+    const callRecent = { domain: 'example.com', limit: 2 };
+    const unsetOutput = await checkDisclosure('disclosure off deployment with unset domain', proofUnset.session, 'recent_calls', callRecent, false);
+    const onOutput = await checkDisclosure('disclosure off deployment with on domain', proofOn.session, 'recent_calls', callRecent, true);
+    const foreignMark = reg.requests.length;
+    await checkDisclosure('disclosure off deployment with foreign on domain', proofUnset.session, 'call_api', {
+      tool_name: 'get_domains_by_domain_cdrs_1', args: { domain: 'proof-foreign.example' },
+    }, true, 'proof-foreign.example');
+    if (!reg.requests.slice(foreignMark).some((entry) => entry.tenant === 'proof-foreign.example' && entry.decision === 'allow')) {
+      fail('registry', 'disclosure foreign decision', 'the foreign decision did not reach the fake registry');
+    } else pass('registry', 'disclosure foreign decision reached the fake registry');
+
+    const withholdHonor = await startChild('disclosure-withhold-honor', { registry, disclosureReview: 'withhold', registryOff: 'honor' });
+    const proofOff = await openSessionAs(withholdHonor, 'ns-proof-off');
+    const proofWithhold = await openSessionAs(withholdHonor, 'ns-proof-unset');
+    const offOutput = await checkDisclosure('disclosure withhold deployment honoring off domain', proofOff.session, 'recent_calls', callRecent, false);
+    const withholdOutput = await checkDisclosure('disclosure withhold deployment with unset domain', proofWithhold.session, 'recent_calls', callRecent, true);
+    if (onOutput !== withholdOutput) fail('registry', 'disclosure on equals deployment withhold', 'result bytes differ');
+    else pass('registry', 'disclosure on equals deployment withhold');
+    if (offOutput !== unsetOutput) fail('registry', 'disclosure honored off equals deployment off', 'result bytes differ');
+    else pass('registry', 'disclosure honored off equals deployment off');
 
     // R1: the refusal is observable at the report endpoint, not only on the sign-in page.
     const reportMark = reg.reports.length;
@@ -1380,6 +1443,7 @@ async function main() {
         path.join(tempDir, 'node_modules/netsapiens-mcp'),
       ], { cwd: tempDir });
       if (proof.status !== 0) fail('disclosure', 'packed-mcp', `${proof.stdout}\n${proof.stderr}`);
+      for (const line of proof.stdout.split('\n')) if (line.startsWith('PASS disclosure:')) console.log(scrub(line));
       pass('disclosure', 'packed-mcp');
     }
 
