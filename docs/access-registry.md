@@ -165,7 +165,7 @@ A registry that adds a restriction this contract does not define must name it in
 
 ### Disclosure override
 
-`disclosure` gives a domain the value `on` or `off`. Without a value, the domain gets the deployment's method, set by `MCP_DISCLOSURE_REVIEW`. Only a domain with no value, under a `shadow` deployment, is sent to the review service.
+`disclosure` gives a domain the value `on` or `off`. Without a value, the domain gets the deployment's method, set by `MCP_DISCLOSURE_REVIEW`. Only a domain with no value, under a `shadow` deployment, is sent to the review service. Parsing `policy.disclosure` does not enforce it: enforcement arrives with the per-call disclosure method change in the same release.
 
 - `on` gives the domain the `withhold` method in every deployment. The domain never reaches the review service.
 - `off` never reaches the review service. With the default, `MCP_DISCLOSURE_REGISTRY_OFF=withhold`, it keeps the withholding of a `withhold` or `shadow` deployment. With `honor`, it gets the `off` method in every deployment.
@@ -178,7 +178,7 @@ A registry that adds a restriction this contract does not define must name it in
 
 When one call touches several domains, it uses the method they all share. If they differ, it uses `withhold`. The review service is called only when the call's method is `shadow`. A request naming no target domain follows the caller's own decision, including a query spanning multiple domains.
 
-A registry names `disclosure` in `critical` on an allow that sets `on`, and omits the entry on an allow that sets `off` and on a deny. A connector that reads the value honors `on` with or without the entry. Once parsed, `critical` is discarded.
+A registry must always name `disclosure` in `critical` on an allow that sets `on`, and must omit the entry on an allow that sets `off` and on a deny. A build that reads the value accepts an `on` with or without the entry. Builds 3.2.0 and 3.3.0 ignore an `on` that lacks the entry, which is why the marker is required. See Versioning. Once parsed, `critical` is discarded.
 
 The `allow-disclosure-on.json` fixture is:
 
@@ -457,8 +457,12 @@ For a profile set up as described above, and only for the accounts and domains t
 
 ## Versioning
 
-This is version 1. A change that adds a restriction through a member must either ship as a new version or name the restriction in `critical`, so an older client fails closed on it. A change that adds a member which does not restrict access may ship within version 1.
+This is version 1. A change that adds a restriction through a member must either ship as a new version or name the restriction in `critical`, so that a client which does not understand the restriction refuses the response instead of ignoring it. A change that adds a member which does not restrict access may ship within version 1.
 
-A connector at 3.3.0 or earlier refuses any response whose `critical` list is not empty. To it, an `on` override is a registry error: it keeps its last known good decision until that expires, then fails closed. It ignores an `off` override and keeps the deployment's method, so a registry must not rely on an older connector applying `off`.
+Registry-enabled builds 3.2.0 and 3.3.0 both refuse any response whose `critical` list is not empty. A conforming `on` decision carries `critical: ["disclosure"]`, so to those builds it is a registry error, not an allow. For that domain, such a build uses its last known good decision only if one exists and its age is below the stale limit, `MAX_STALE`, which the deployment sets (600 seconds by default). Otherwise the domain is unavailable. Until the stale limit passes, that last known good decision may predate the `on`.
+
+Builds 3.2.0 and 3.3.0 do not read `policy.disclosure`. They treat an `on` without the `critical` marker as an unknown policy property and ignore it, so the domain is applied without the override. A registry must therefore always send the marker with `on`.
+
+Connectors before 3.2.0 have no registry client. They never consult the registry, so no registry decision reaches them, and a registry `on` has no effect on them.
 
 A new platform entry form may ship within version 1 because a client that predates it refuses the whole response. A registry must not send a form to a client that predates it: that client uses its last known good decision and then becomes unavailable.
