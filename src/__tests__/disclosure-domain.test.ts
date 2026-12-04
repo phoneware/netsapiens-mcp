@@ -73,6 +73,7 @@ async function session(
  domainOff: DisclosureDomainOff,
  foreign: Readonly<Record<string, AccessView>> = {},
  role: 'domain_admin' | 'system_admin' = 'domain_admin',
+ registryEnabled = true,
 ): Promise<{ client: Client; enforcer: FakeEnforcer }> {
  vi.stubEnv('MCP_DISCLOSURE_REVIEW', deployment);
  vi.stubEnv('MCP_DISCLOSURE_REGISTRY_OFF', domainOff);
@@ -80,7 +81,7 @@ async function session(
  const enforcer = createFakeEnforcer(allow(home));
  for (const [domain, view] of Object.entries(foreign)) enforcer.setForeign(domain, view);
  const server = new Server({ name: 'domain-proof', version: '1' }, { capabilities: { tools: {} } });
- registerAllTools(server, new NetSapiensClient({ apiUrl: origin, apiToken: 'fake-token' }), role, undefined, undefined, enforcer);
+ registerAllTools(server, new NetSapiensClient({ apiUrl: origin, apiToken: 'fake-token' }), role, undefined, undefined, registryEnabled ? enforcer : undefined);
  const client = new Client({ name: 'domain-client', version: '1' });
  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
  const send = clientTransport.send.bind(clientTransport);
@@ -243,6 +244,37 @@ describe('domain disclosure methods', () => {
   expect(JSON.stringify(result)).not.toMatch(/meta-|private-/);
   expect(requests).toHaveLength(1);
  });
+ it('matches legacy domain-only CDR calls and rejects unsafe selectors before a registry lookup', async () => {
+  const origin = await upstream();
+  const foreign = { 'target.example': allow() };
+  const legacy = await session(origin, 'off', undefined, 'honor', foreign, 'domain_admin', false);
+  const governed = await session(origin, 'off', undefined, 'honor', foreign);
+  const cdrCall = {
+   name: 'call_api',
+   arguments: { tool_name: 'get_domains_by_domain_cdrs_1', args: { domain: 'target.example' } },
+  };
+  const legacyResult = await legacy.client.callTool(cdrCall);
+  const governedResult = await governed.client.callTool(cdrCall);
+  expect(governedResult).toEqual(legacyResult);
+  const foreignEvaluations = governed.enforcer.evaluations.filter((entry) => entry.foreignTenant !== undefined);
+  expect(foreignEvaluations.length).toBeGreaterThan(0);
+  expect(foreignEvaluations.every((entry) => entry.foreignTenant === 'target.example')).toBe(true);
+  expect(requests).toHaveLength(2);
+
+  const evaluationsBefore = governed.enforcer.evaluations.length;
+  const requestsBefore = requests.length;
+  for (const args of [
+   { domain: ['target.example', 'another.example'] },
+   { domain: 'target.example', 'other-domain': 'another.example' },
+  ]) {
+   await expect(governed.client.callTool({
+    name: 'call_api', arguments: { tool_name: 'get_domains_by_domain_cdrs_1', args },
+   })).rejects.toThrow();
+  }
+  expect(governed.enforcer.evaluations).toHaveLength(evaluationsBefore);
+  expect(requests).toHaveLength(requestsBefore);
+ });
+
  it('rejects unknown fields and array selectors before any registry lookup or logging their values', async () => {
   const info = vi.spyOn(logger, 'info').mockImplementation(() => {});
   const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});

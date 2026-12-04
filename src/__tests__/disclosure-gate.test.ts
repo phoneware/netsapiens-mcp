@@ -258,12 +258,13 @@ describe('disclosure review', () => {
   const request = vi.fn();
   registerAllTools(stand as unknown as Server, { request } as unknown as NetSapiensClient, 'domain_admin', 'SECRET-user', undefined, enforcer);
   await expect(handlers.get(CallToolRequestSchema)!(
-   { params: { name: 'SECRET-tool', arguments: {} } },
+   { params: { name: 'recent_calls', arguments: { domain: 'example.com' } } },
    { authInfo: { extra: { nsDomain: 'example.com', nsUser: 'alice', nsScope: 'Office Manager', nsApiUrl: 'http://127.0.0.1:1' } } },
   )).rejects.toThrow();
   expect(request).not.toHaveBeenCalled();
   expect(enforcer.evaluations).toHaveLength(1);
   expect(JSON.stringify(info.mock.calls)).not.toContain('SECRET-');
+  expect(JSON.stringify(info.mock.calls)).not.toContain('recent_calls');
   expect(JSON.stringify(info.mock.calls)).toContain('policyDenied');
  });
 

@@ -1077,9 +1077,9 @@ async function registryLeg(tempDir) {
     if (carolContent.length > 0) fail('registry', 'content deny: no content tool is listed', carolContent.join(', '));
     pass('registry', 'content deny: no tool in a denied content group is listed');
     await refusedWithoutSend(fake, 'content deny: a voicemail read is refused on a direct call with zero NetSapiens requests', () =>
-      registryCall(carol.session, 'read_voicemail', { domain: 'example.com', user: 'carol', voicemail: 'x' }));
+      registryCall(carol.session, 'read_voicemail', { voicemail_id: 'fixture' }));
     await refusedWithoutSend(fake, 'content deny: a v1 audio play through call_api is refused with zero NetSapiens requests', () =>
-      registryCallApi(carol.session, 'v1_audio_play', { object: 'audio', action: 'play' }));
+      registryCallApi(carol.session, 'v1_audio_play', {}));
     await refusedWithoutSend(fake, 'content deny: a recording read through call_api is refused with zero NetSapiens requests', () =>
       registryCallApi(carol.session, RECORDING_TOOL, { domain: 'example.com', callid: 'slice-f-call-1' }));
     const carolRaw = await registryCall(carol.session, 'recent_calls', { limit: 2 });

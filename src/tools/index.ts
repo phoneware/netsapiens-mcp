@@ -14,8 +14,6 @@ import {
  ListToolsRequestSchema,
  McpError,
 } from '@modelcontextprotocol/sdk/types.js';
-import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
-import type { JsonSchemaType, JsonSchemaValidator } from '@modelcontextprotocol/sdk/validation';
 import { NetSapiensClient } from '../netsapiens-client.js';
 import { toolRegistry as v2ToolRegistry } from '../generated/registry.js';
 import { v1ToolRegistry } from '../generated/v1/registry.js';
@@ -1213,8 +1211,6 @@ export function foreignTargets(access: AccessEnforcer, identity: AccessIdentity)
  };
 }
 
-const schemaValidator = new AjvJsonSchemaValidator();
-const inputValidators = new Map<string, JsonSchemaValidator<unknown>>();
 
 /** Match the guarded client's v1 destructive-action interpretation. */
 function operationRef(key: string): OperationRef | undefined {
@@ -1257,21 +1253,16 @@ function validatedTenantCall(
   }
   if (def && !roleAllows(userRole, registryKey)) throw new McpError(ErrorCode.InvalidParams, 'Tool is not permitted.');
   try {
-   validateToolArguments(currentName, schema.inputSchema, currentArgs);
-   const cacheKey = `${curated ? 'curated' : 'generated'}:${schema.name}`;
-   let validate = inputValidators.get(cacheKey);
-   if (!validate) {
-    validate = schemaValidator.getValidator(schema.inputSchema as JsonSchemaType);
-    inputValidators.set(cacheKey, validate);
-   }
-   if (!validate(currentArgs).valid) throw new Error('Invalid arguments');
+   // Match the dispatcher's argument check and generated-tool defaulting, without adding schema requirements.
+   const effectiveArgs = def ? applySynchronousDefault(def, currentArgs) : currentArgs;
+   validateToolArguments(currentName, schema.inputSchema, effectiveArgs);
    const operation = def?.operation;
    const key = operation?.family === 'v1' ? v1OperationKeyOf(operation.key) : operation?.key;
    for (const operationKey of curated?.operations ?? (key ? [key] : [])) {
     const ref = operationRef(operationKey);
     if (ref) operations.push(ref);
    }
-   for (const domain of resolveTenantSelectors(key ?? '', [currentArgs])) {
+   for (const domain of resolveTenantSelectors(key ?? '', [effectiveArgs])) {
     domains.add(domain);
     if (domains.size > MAX_FOREIGN_TENANTS) throw new Error('Too many targets');
    }
