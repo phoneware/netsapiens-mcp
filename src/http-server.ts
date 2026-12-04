@@ -19,7 +19,8 @@ import { createOAuthMetadata, mcpAuthRouter } from '@modelcontextprotocol/sdk/se
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
 import { getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { loadConfig, registerTools } from './index.js';
-import { disclosureEnabled, readDisclosureConfig } from './governance/disclosure.js';
+import { disclosureEnabled } from './governance/disclosure.js';
+import { disclosureStatus } from './governance/disclosure-status.js';
 import { NetSapiensClient } from './netsapiens-client.js';
 import { isCrossSitePost, MFA_ATTEMPT_LIMIT, NetSapiensAuthProvider, validateReplayAudience } from './auth/netsapiens-auth-provider.js';
 import { ServerError, InvalidTokenError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
@@ -362,6 +363,7 @@ export async function startHttpServer(): Promise<HttpServer> {
   host, port, mode: isStatelessMode() ? 'stateless' : 'session',
   authorize: `${baseUrl.origin}/authorize`, mcp: mcpUrl.href,
  });
+ logger.info('Disclosure review', { method: disclosureStatus().method });
  if (isStatelessMode() && prepared.env.MCP_CONFIRM_DESTRUCTIVE === 'true') {
   logger.warn(
    'MCP_CONFIRM_DESTRUCTIVE is on but MCP_STATELESS was forced true. ' +
@@ -414,6 +416,7 @@ function wireApp(
  // -----------------------------------------------------------------------
 
  const app = express();
+ const disclosureReview = disclosureStatus();
 
  // A directly exposed listener must ignore forwarding headers. Only opt in
  // when a trusted proxy is the sole path to this server.
@@ -587,7 +590,7 @@ function wireApp(
    },
    netsapiens: indexedNetsapiens,
    ...(access === undefined ? {} : { accessRegistry: 'enforced' as const }),
-   ...(readDisclosureConfig().mode === 'off' ? {} : { disclosureReview: { mode: readDisclosureConfig().mode } }),
+   disclosureReview,
    });
   } catch (err) {
    console.error('ERROR IN /health:', err);
