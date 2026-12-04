@@ -89,7 +89,7 @@ Set `MCP_ACCESS_REGISTRY_URL` and a registry decides, for each signed-in person,
 
 ### Disclosure review (optional)
 
-`MCP_DISCLOSURE_REVIEW` defaults to `off`. Without a domain override, unset preserves existing behavior and the connector boots as before. For calls using `withhold`, every role receives only selected server-generated metadata and withheld counts. Unreviewed fields, errors, non-JSON text, media and URLs are withheld. Existing access policies still apply.
+`MCP_DISCLOSURE_REVIEW` defaults to `off`. Without a domain override, an unset setting adds no disclosure withholding to tool output. Access registry rules still apply when configured. For calls using `withhold`, every role receives only selected server-generated metadata and withheld counts. Unreviewed fields, errors, non-JSON text, media and URLs are withheld. Existing access policies still apply.
 
 Protected mode refuses `find_and_call` because its selected match is withheld. It also refuses non-dry-run `deprovision_user` and `deprovision_call_queue` because their targets depend on hidden plans. Dry runs remain available when destructive tools are enabled, with their data withheld. When `MCP_CONFIRM_DESTRUCTIVE=true`, protected mode refuses write and unclassified actions rather than exposing arguments in a confirmation or accepting an incomplete one. Off-mode confirmation behavior is unchanged.
 

@@ -123,7 +123,7 @@ Guardrails are optional. Set `MCP_ACCESS_REGISTRY_URL` to have an access registr
 
 ## Disclosure review
 
-With no disclosure settings and no domain override, the connector boots as before and preserves existing tool behavior. `/health` and the startup log report `off`. In `withhold` mode, responses contain selected server-generated metadata and withheld counts rather than unreviewed fields, free text, identifiers, media, URLs or raw errors. In `shadow` mode, the same data remains withheld while eligible text is sent to TypeSafe for measurement. Model results never permit disclosure. `enforce` refuses startup until a measured profile is approved.
+With no disclosure settings and no domain override, disclosure review is off and adds no disclosure withholding to tool output. Access registry rules still apply when configured. `/health` and the startup log report `off`. In `withhold` mode, responses contain selected server-generated metadata and withheld counts rather than unreviewed fields, free text, identifiers, media, URLs or raw errors. In `shadow` mode, the same data remains withheld while eligible text is sent to TypeSafe for measurement. Model results never permit disclosure. `enforce` refuses startup until a measured profile is approved.
 
 Never send customer data or PHI to TypeSafe until the API key's organization has a signed BAA and zero data retention enabled. The connector checks operator attestations and the approved key verifier, but does not verify the agreement, retention setting or key organization.
 

@@ -1,6 +1,6 @@
 # Access registry: wire contract v1
 
-An access registry tells netsapiens-mcp which NetSapiens tenants, users, AI platforms and tools a deployment may expose. The registry is optional. When none is configured, the connector behaves exactly as it did before, and nothing in this document applies.
+An access registry tells netsapiens-mcp which NetSapiens tenants, users, AI platforms and tools a deployment may expose. The registry is optional. When none is configured, registry checks do not apply. Disclosure review is configured separately.
 
 This document is the contract. Any service that answers the request below with the response shape described here can serve as the registry. The contract is vendor-neutral: it names no operator, customer or AI product.
 
@@ -422,7 +422,8 @@ With the registry on, the decision is applied at each point where access is deci
 - **Tool calls.** A tool the decision does not allow is refused when it is named directly, when `call_api` names it, and when a generated tool is called in full mode. A refused call sends nothing to NetSapiens.
 - **NetSapiens requests.** Every request the connector sends passes an operation check before it leaves. The check refuses an operation the decision denies, whichever tool asked for it. Redirects are not followed, and a 3xx answer is an error.
 - **Results.** Fields of each content kind the decision denies or strips are removed from the result, and `_withheld` counts them by kind. Fields classified as internal are removed. With `unclassifiedOutput: deny`, a field that no declaration names is removed too.
-- **Explicit foreign targets.** A request that names another domain in a `domain` path or query parameter is also judged by that domain's own decision. A denied decision refuses the request. An allowed decision applies its denials to that request. A domain that is not enrolled adds nothing, and the caller's own decision still applies.
+- **Explicit foreign targets.** A request that names another domain through a supported selector in a path, query parameter, top-level request body or v1 parameter is also judged by that domain's own decision. A denied decision refuses the request. An allowed decision applies its denials to that request. A domain that is not enrolled adds nothing, and the caller's own decision still applies.
+- **Tenant selectors.** In registry mode, a selector must name a single domain. Wildcards, comma-separated domains, arrays and unsupported domain-shaped selectors are refused, including `target-domain: "*"` where NetSapiens would otherwise treat it as no filter. `~` still names the home domain. These checks apply even when disclosure review is off.
 
 ## Profiles and what a content denial covers
 
