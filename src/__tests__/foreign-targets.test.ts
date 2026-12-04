@@ -12,6 +12,7 @@ import type { ContentKind } from '../access/contract.js';
 import { getToolCatalogView } from '../access/groups.js';
 import { compilePolicy } from '../access/policy.js';
 import type { AccessView } from '../access/types.js';
+import { currentDisclosureMethod, raiseDomainDisclosure, runDisclosureCall } from '../governance/disclosure.js';
 import { createOperationGate, type ForeignTargets } from '../netsapiens/guarded-client.js';
 import { ALL_CONTENT_ALLOWED, policyOf, startFake, type FakeNetSapiens } from './support/enforcement-harness.js';
 import { allowView, createFakeEnforcer } from './support/fake-access-enforcer.js';
@@ -186,5 +187,37 @@ describe('G D3 (b) at the gate: breadth queries and the self sentinel', () => {
     await gate.admit({ kind: 'v2', method: 'GET', pathTemplate: '/domains', pathParams: undefined, queryParams: { domain: '~' } });
     await gate.admit({ kind: 'v2', method: 'GET', pathTemplate: '/domains', pathParams: undefined, queryParams: { domain: '' } });
     expect(judged).toEqual([]);
+  });
+
+  it('reports enrolled disclosure decisions, including unset, but not un-enrolled or refused targets', async () => {
+    const values: Array<'on' | 'off' | undefined> = [];
+    const targets: ForeignTargets = {
+      home: HOME,
+      judge: async (domain) => {
+        if (domain === 'missing.example') return { kind: 'allow' };
+        if (domain === 'denied.example') return { kind: 'refuse', reason: 'denied' };
+        return {
+          kind: 'allow',
+          policy: compilePolicy(policyOf(domain === 'on.example' ? { disclosure: 'on' } : {}), getToolCatalogView(), 'foreign'),
+        };
+      },
+    };
+    const gate = createOperationGate({
+      policy: compilePolicy(policyOf(), getToolCatalogView(), 'home'), targets,
+      foreignStrip: new Set<ContentKind>(), foreignDisclosure: (value) => { values.push(value); raiseDomainDisclosure(value); },
+    });
+    const admit = (domain: string) => gate.admit({
+      kind: 'v2', method: 'GET', pathTemplate: '/domains/{domain}/cdrs',
+      pathParams: { domain }, queryParams: undefined,
+    });
+    await admit('on.example');
+    await runDisclosureCall('shadow', 'off', 'honor', async () => {
+      expect(currentDisclosureMethod()).toBe('off');
+      await admit('unset.example');
+      expect(currentDisclosureMethod()).toBe('withhold');
+    });
+    await admit('missing.example');
+    await expect(admit('denied.example')).rejects.toBeInstanceOf(McpError);
+    expect(values).toEqual(['on', undefined]);
   });
 });

@@ -1,0 +1,27 @@
+{
+  "methods": [
+    { "deployment": "off", "value": null, "domainOff": "withhold", "expected": "off" },
+    { "deployment": "off", "value": "on", "domainOff": "withhold", "expected": "withhold" },
+    { "deployment": "off", "value": "off", "domainOff": "withhold", "expected": "off" },
+    { "deployment": "off", "value": "off", "domainOff": "honor", "expected": "off" },
+    { "deployment": "withhold", "value": null, "domainOff": "withhold", "expected": "withhold" },
+    { "deployment": "withhold", "value": "on", "domainOff": "withhold", "expected": "withhold" },
+    { "deployment": "withhold", "value": "off", "domainOff": "withhold", "expected": "withhold" },
+    { "deployment": "withhold", "value": "off", "domainOff": "honor", "expected": "off" },
+    { "deployment": "shadow", "value": null, "domainOff": "withhold", "expected": "shadow" },
+    { "deployment": "shadow", "value": "on", "domainOff": "withhold", "expected": "withhold" },
+    { "deployment": "shadow", "value": "off", "domainOff": "withhold", "expected": "withhold" },
+    { "deployment": "shadow", "value": "off", "domainOff": "honor", "expected": "off" }
+  ],
+  "combinations": [
+    { "a": "off", "b": "off", "expected": "off" },
+    { "a": "off", "b": "withhold", "expected": "withhold" },
+    { "a": "off", "b": "shadow", "expected": "withhold" },
+    { "a": "withhold", "b": "off", "expected": "withhold" },
+    { "a": "withhold", "b": "withhold", "expected": "withhold" },
+    { "a": "withhold", "b": "shadow", "expected": "withhold" },
+    { "a": "shadow", "b": "off", "expected": "withhold" },
+    { "a": "shadow", "b": "withhold", "expected": "withhold" },
+    { "a": "shadow", "b": "shadow", "expected": "shadow" }
+  ]
+}

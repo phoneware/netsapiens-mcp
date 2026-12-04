@@ -25,7 +25,10 @@ import { createGuardedClient, createOperationGate, OperationRefusedError, type F
 import type { AccessEnforcer, AccessIdentity } from '../access/types.js';
 import { ALLOW_ALL, type CompiledPolicy } from '../access/policy.js';
 import type { ContentKind } from '../governance/types.js';
-import { disclosureEnabled, protectToolResult, readDisclosureConfig } from '../governance/disclosure.js';
+import {
+ currentDisclosureMethod, disclosureEnabled, protectToolResult, raiseDomainDisclosure,
+ readDisclosureConfig, readDisclosureDomainOff, runDisclosureCall, type DisclosureConfig,
+} from '../governance/disclosure.js';
 
 function multipartAlternative(toolName: string): string {
  if (/greeting/.test(toolName)) {
@@ -889,7 +892,13 @@ export async function handleToolCall(
 ): Promise<unknown> {
  const enforced = policy !== undefined && policy !== ALLOW_ALL;
  const foreignStrip = new Set<ContentKind>();
- const gate = enforced ? createOperationGate({ policy, targets, foreignStrip }) : undefined;
+ const gate = enforced ? createOperationGate({
+  policy, targets, foreignStrip,
+  foreignDisclosure: (value) => {
+   raiseDomainDisclosure(value);
+   if (disclosureEnabled()) assertProtectedAction(confirmationTarget(toolName, args));
+  },
+ }) : undefined;
  const guardedClient = gate !== undefined
   ? createGuardedClient(client, availabilityContext, { gate })
   : availabilityContext ? createGuardedClient(client, availabilityContext) : client;
@@ -1060,7 +1069,7 @@ export async function handleToolCall(
    ?? (CDR_SCOPE_TOOLS[toolName] ? cdrScope(args, userRole) : undefined);
 
   const logContext: Record<string, unknown> = {
-   ...(disclosureEnabled() ? { mode: process.env.MCP_DISCLOSURE_REVIEW } : { tool: toolName, role: userRole, username: userIdentity, argNames }),
+   ...(disclosureEnabled() ? { mode: currentDisclosureMethod() } : { tool: toolName, role: userRole, username: userIdentity, argNames }),
    ok,
    durationMs,
   };
@@ -1084,7 +1093,7 @@ export async function handleToolCall(
   const durationMs = Date.now() - startTime;
   const resolvedScope = CDR_SCOPE_TOOLS[toolName] ? cdrScope(args, userRole) : undefined;
   const logContext: Record<string, unknown> = disclosureEnabled()
-   ? { mode: process.env.MCP_DISCLOSURE_REVIEW, ok: false, durationMs }
+   ? { mode: currentDisclosureMethod(), ok: false, durationMs }
    : {
     tool: toolName,
     role: userRole,
@@ -1197,6 +1206,41 @@ function foreignTargets(access: AccessEnforcer, identity: AccessIdentity): Forei
  };
 }
 
+/** Read all explicitly named domains through nested call_api wrappers without rejecting malformed input. */
+function namedDomains(name: string, args: unknown): string[] {
+ const found = new Set<string>();
+ const visited = new Set<object>();
+ let currentName = name;
+ let currentArgs = args;
+ while (isRecord(currentArgs) && !visited.has(currentArgs)) {
+  visited.add(currentArgs);
+  const values = Array.isArray(currentArgs.domain) ? currentArgs.domain : [currentArgs.domain];
+  for (const value of values) {
+   if (typeof value !== 'string') continue;
+   const domain = value.trim().toLowerCase();
+   if (domain && domain !== '~') found.add(domain);
+  }
+  if (currentName !== 'call_api' || typeof currentArgs.tool_name !== 'string') break;
+  currentName = currentArgs.tool_name;
+  currentArgs = currentArgs.args;
+ }
+ return [...found];
+}
+
+async function raiseNamedForeignDomains(name: string, args: unknown, scope: AccessScope): Promise<void> {
+ if (scope.kind !== 'allow') return;
+ for (const domain of namedDomains(name, args)) {
+  if (domain === scope.targets.home) continue;
+  try {
+   const verdict = await scope.targets.judge(domain);
+   // An enrolled allow with no override contributes the deployment method.
+   if (verdict.kind === 'allow' && verdict.policy !== undefined) raiseDomainDisclosure(verdict.policy.disclosure);
+  } catch {
+   // The operation gate will refuse an unavailable or unjudged target before sending.
+  }
+ }
+}
+
 /** Resolve escape-hatch calls so confirmation describes the action actually dispatched. */
 function confirmationTarget(name: string, args: Record<string, unknown>): { name: string; args: Record<string, unknown> } {
  let target = { name, args };
@@ -1225,6 +1269,25 @@ function assertReviewableAction(target: { name: string; args: Record<string, unk
  }
 }
 
+/** Apply the protected action boundary again if an operation discovers another domain. */
+function assertProtectedAction(target: { name: string; args: Record<string, unknown> }): void {
+ assertReviewableAction(target);
+ const dryRun = target.args.dry_run === true &&
+  (target.name === 'deprovision_user' || target.name === 'deprovision_call_queue');
+ if (confirmDestructiveEnabled() && !dryRun && (isToolDestructive(target.name) || !isToolReadOnly(target.name))) {
+  throw new DisclosureActionRefused('This action cannot be safely confirmed under disclosure protection.');
+ }
+}
+
+function throwDispatchError(error: unknown, name: string): never {
+ if (disclosureEnabled()) {
+  if (error instanceof DisclosureActionRefused) throw error;
+  throw new McpError(error instanceof McpError ? error.code : ErrorCode.InternalError, 'Tool request failed.');
+ }
+ if (error instanceof McpError) throw error;
+ throw new McpError(ErrorCode.InternalError, `Error executing tool ${name}: ${error}`);
+}
+
 /**
  * Wires ListTools and CallTool handlers onto an MCP Server.
  *
@@ -1243,6 +1306,8 @@ export function registerAllTools(
  access?: AccessEnforcer,
 ): void {
  const disclosure = readDisclosureConfig();
+ const domainOff = readDisclosureDomainOff();
+ const { mode: deployment } = disclosure;
  const guardedClient = availabilityContext ? createGuardedClient(client, availabilityContext) : client;
  // Registry mode (E4 to E10). Without an enforcer every request is open, and none of this runs.
  let lastSignature: string | undefined;
@@ -1285,9 +1350,10 @@ export function registerAllTools(
 
  /** The refusal for a tool the access view does not allow. The reason is for the audit log; the client gets a generic message. */
  function refusalFor(name: string, reason: string, revision?: string): PolicyRefusedError {
-  logger.info('Tool call', disclosure.mode === 'off'
+  const method = currentDisclosureMethod();
+  logger.info('Tool call', method === 'off'
    ? { tool: name, role: userRole, username: userIdentity, ok: false, error: 'not permitted', policyDenied: reason, policyRevision: revision }
-   : { mode: disclosure.mode, ok: false, policyDenied: true });
+   : { mode: method, ok: false, policyDenied: true });
   return new PolicyRefusedError(name, reason);
  }
 
@@ -1346,32 +1412,40 @@ server.setRequestHandler(ListToolsRequestSchema, async (request, extra) => {
 server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
   const { name, arguments: args } = request.params;
   const callArgs = (args ?? {}) as Record<string, unknown>;
+  return runDisclosureCall(deployment, undefined, domainOff, async () => {
 
+  let scope: AccessScope;
   try {
+   scope = await resolveAccess(extra);
+  } catch (error) {
+   throwDispatchError(error, name);
+  }
+  return runDisclosureCall(deployment, scope.kind === 'allow' ? scope.policy.disclosure : undefined, domainOff, async () => {
+   try {
    // Registry mode: the policy is checked before the confirmation prompt, so a refused tool never prompts (E6).
-   const scope = await resolveAccess(extra);
    await observeScope(scope);
    if (scope.kind === 'closed') throw refusalFor(name, scope.reason);
    if (scope.kind === 'allow') {
     const decision = scope.policy.toolDecision(name);
     if (!decision.allowed) throw refusalFor(name, decision.reason, scope.policy.revision);
    }
-   const target = disclosure.mode === 'off' ? { name, args: callArgs } : confirmationTarget(name, callArgs);
-   if (disclosure.mode !== 'off') assertReviewableAction(target);
-   const protectedDryRun = disclosure.mode !== 'off' && target.args.dry_run === true &&
+   await raiseNamedForeignDomains(name, callArgs, scope);
+   const target = disclosureEnabled() ? confirmationTarget(name, callArgs) : { name, args: callArgs };
+   if (disclosureEnabled()) assertReviewableAction(target);
+   const protectedDryRun = disclosureEnabled() && target.args.dry_run === true &&
     (target.name === 'deprovision_user' || target.name === 'deprovision_call_queue');
    // A protected prompt cannot reveal its target, and a redacted prompt
    // cannot authorize a write with informed consent. Treat unclassified
    // writes as requiring confirmation, including v1 escape-hatch actions.
    if (confirmDestructiveEnabled() && !protectedDryRun) {
-    if (disclosure.mode !== 'off' && (isToolDestructive(target.name) || !isToolReadOnly(target.name))) {
+    if (disclosureEnabled() && (isToolDestructive(target.name) || !isToolReadOnly(target.name))) {
      if (scope.kind === 'allow' && target.name !== name) {
       const decision = scope.policy.toolDecision(target.name);
       if (!decision.allowed) throw refusalFor(target.name, decision.reason, scope.policy.revision);
      }
      throw new DisclosureActionRefused('This action cannot be safely confirmed under disclosure protection.');
     }
-    if (disclosure.mode === 'off' && !disableDestructiveEnabled() && isToolDestructive(target.name)) {
+    if (!disclosureEnabled() && !disableDestructiveEnabled() && isToolDestructive(target.name)) {
      await elicitConfirmation(server, target.name, target.args);
     }
    }
@@ -1410,7 +1484,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
    if (result === null || result === undefined) {
     throw new McpError(ErrorCode.MethodNotFound, `Unknown tool: ${name}`);
    }
-   if (disclosure.mode !== 'off') {
+   const method = currentDisclosureMethod();
+   if (method !== 'off') {
+    let protectedConfig: Exclude<DisclosureConfig, { mode: 'off' }>;
+    if (method === 'shadow') {
+     if (!('apiKey' in disclosure)) throw new Error('Invalid disclosure configuration');
+     protectedConfig = disclosure;
+    } else {
+     protectedConfig = { mode: 'withhold' };
+    }
     const innerName = name === 'call_api' ? String(callArgs.tool_name ?? '') : name;
     const curated = (getToolMode() === 'curated' || innerName === 'search_api' || innerName === 'call_api')
      ? findCuratedTool(innerName, userRole, userIdentity, availabilityContext, scope.kind === 'allow' ? scope.policy : undefined)
@@ -1419,22 +1501,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const registryKey = mapping.exposedToRegistry.get(innerName) ?? innerName;
     const def = curated ? undefined : toolRegistry.get(registryKey);
     const declaration = curated?.output ?? projectionDeclaration(undefined, def);
-    const protectedResult = await protectToolResult(result, innerName, declaration, disclosure);
+    const protectedResult = await protectToolResult(result, innerName, declaration, protectedConfig);
     return withStructuredContent(protectedResult);
    }
    return withStructuredContent(result as { content: Array<{ type: 'text'; text: string }> });
-  } catch (error) {
-   if (disclosure.mode !== 'off') {
-    if (error instanceof DisclosureActionRefused) throw error;
-    throw new McpError(error instanceof McpError ? error.code : ErrorCode.InternalError, 'Tool request failed.');
+   } catch (error) {
+    throwDispatchError(error, name);
    }
-   if (error instanceof McpError) {
-    throw error;
-   }
-   throw new McpError(
-    ErrorCode.InternalError,
-    `Error executing tool ${name}: ${error}`,
-   );
-  }
+  });
+  });
  });
 }

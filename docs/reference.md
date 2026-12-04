@@ -140,7 +140,8 @@ Generate a fresh salt with a cryptographic random generator such as Node's `rand
 | `MCP_STATELESS` | http | No | None | Control HTTP session mode. |
 | `MCP_TOKEN_LIFETIME_HOURS` | http | No | `168` | Issued token lifetime in hours. |
 | `MCP_READ_ONLY` | http, stdio | No | `false` | Disable modifying tools. |
-| `MCP_DISCLOSURE_REVIEW` | http, stdio | No | `off` | off preserves tool output; withhold removes unreviewed data; shadow also sends eligible text to TypeSafe without releasing it; enforce refuses startup until a measured profile is approved. |
+| `MCP_DISCLOSURE_REVIEW` | http, stdio | No | `off` | off preserves tool output when no domain override applies; withhold removes unreviewed data; shadow also sends eligible text to TypeSafe without releasing it; enforce refuses startup until a measured profile is approved. |
+| `MCP_DISCLOSURE_REGISTRY_OFF` | http, stdio | No | `withhold` | withhold keeps deployment withholding for a registry off value; honor permits that value to turn withholding off. Either value prevents TypeSafe review for the domain. |
 | `MCP_TYPESAFE_API_KEY` | http, stdio | No | None | TypeSafe bearer key, required only for shadow. |
 | `MCP_TYPESAFE_APPROVED_KEY_SALT_HEX` | http, stdio | No | None | Shadow requires a randomly generated, deployment-specific 16-byte salt in lowercase hex for the approved key verifier. |
 | `MCP_TYPESAFE_APPROVED_KEY_SCRYPT_HEX` | http, stdio | No | None | Shadow requires a lowercase hex scrypt verifier of the exact approved API key; a match does not verify BAA, zero retention or organization claims. |

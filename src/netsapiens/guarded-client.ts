@@ -106,6 +106,8 @@ export interface OperationGateOptions {
   readonly targets?: ForeignTargets;
   /** Filled by admit(): the content kinds that the explicit foreign targets of this dispatch add to its projection. */
   readonly foreignStrip: Set<ContentKind>;
+  /** An enrolled allow contributes its disclosure value, including unset; an un-enrolled target adds nothing. */
+  readonly foreignDisclosure?: (value: CompiledPolicy['disclosure']) => void;
 }
 
 /** Explicit domains a request names, normalized. The self sentinel "~" and an empty value name no domain. */
@@ -145,6 +147,7 @@ async function admitTargets(
     const verdict = await options.targets.judge(domain);
     if (verdict.kind === 'refuse') throw new OperationRefusedError(operationKey, verdict.reason, NOT_PERMITTED);
     if (verdict.policy === undefined) continue;
+    options.foreignDisclosure?.(verdict.policy.disclosure);
     const content = verdict.policy.operationDecision(ref);
     // The target's own content denials refuse a request aimed at it, and so does its read-only access (D3 (b)).
     if (!content.allowed && (content.reason.startsWith('content:') || content.reason === 'read_only')) {

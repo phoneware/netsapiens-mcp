@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { scryptSync, timingSafeEqual } from 'node:crypto';
 import { createJevClient, JevClientError } from '../jev-client.js';
 import { logger } from '../utils/logger.js';
@@ -17,6 +18,68 @@ export type DisclosureConfig =
  | { mode: 'off' }
  | { mode: 'withhold' }
  | { mode: 'shadow'; apiKey: string; orgId: string; model: string; timeoutMs: number };
+
+export type DisclosureMethod = 'off' | 'withhold' | 'shadow';
+export type DisclosureValue = 'on' | 'off';
+export type DisclosureDomainOff = 'withhold' | 'honor';
+
+/** Resolve one domain without consulting a disclosure service. */
+export function effectiveDisclosureMethod(
+ deployment: DisclosureMethod,
+ value: DisclosureValue | undefined,
+ domainOff: DisclosureDomainOff = 'withhold',
+): DisclosureMethod {
+ if (value === 'on') return 'withhold';
+ if (value === 'off') return domainOff === 'honor' || deployment === 'off' ? 'off' : 'withhold';
+ return deployment;
+}
+
+/** Mixed methods withhold rather than choosing either domain's preference. */
+export function combineDisclosureMethods(a: DisclosureMethod, b: DisclosureMethod): DisclosureMethod {
+ return a === b ? a : 'withhold';
+}
+
+export function readDisclosureDomainOff(env?: NodeJS.ProcessEnv): DisclosureDomainOff {
+ const value = (env === undefined ? process.env.MCP_DISCLOSURE_REGISTRY_OFF : env.MCP_DISCLOSURE_REGISTRY_OFF) ?? 'withhold';
+ if (value !== 'withhold' && value !== 'honor') {
+  throw new Error('ConfigError: MCP_DISCLOSURE_REGISTRY_OFF must be withhold or honor');
+ }
+ return value;
+}
+
+interface DisclosureCall {
+ readonly deployment: DisclosureMethod;
+ readonly domainOff: DisclosureDomainOff;
+ method: DisclosureMethod;
+}
+
+const disclosureCalls = new AsyncLocalStorage<DisclosureCall>();
+
+/** Each concurrent MCP call owns its method and may only combine additional domains into it. */
+export function runDisclosureCall<T>(
+ deployment: DisclosureMethod,
+ value: DisclosureValue | undefined,
+ domainOff: DisclosureDomainOff,
+ operation: () => T,
+): T {
+ return disclosureCalls.run({ deployment, domainOff, method: effectiveDisclosureMethod(deployment, value, domainOff) }, operation);
+}
+
+/** An enrolled foreign domain with no override contributes the deployment method; un-enrolled domains do not call this. */
+export function raiseDomainDisclosure(value: DisclosureValue | undefined): void {
+ const call = disclosureCalls.getStore();
+ if (call !== undefined) {
+  call.method = combineDisclosureMethods(call.method, effectiveDisclosureMethod(call.deployment, value, call.domainOff));
+ }
+}
+
+export function currentDisclosureMethod(): DisclosureMethod {
+ const call = disclosureCalls.getStore();
+ if (call !== undefined) return call.method;
+ const mode = process.env.MCP_DISCLOSURE_REVIEW;
+ if (mode === undefined || mode === 'off') return 'off';
+ return mode === 'shadow' ? 'shadow' : 'withhold';
+}
 
 // Configuration is loaded at startup and consulted by sessions and health.
 // Cache only the last successfully verified exact tuple so repeated reads do
@@ -41,6 +104,7 @@ function verifyApprovedKey(key: string, salt: string, verifier: string): void {
 
 /** No environment value supplied to an error is echoed, including a secret. */
 export function readDisclosureConfig(env?: NodeJS.ProcessEnv): DisclosureConfig {
+ readDisclosureDomainOff(env);
  const mode = (env === undefined ? process.env.MCP_DISCLOSURE_REVIEW : env.MCP_DISCLOSURE_REVIEW) ?? 'off';
  if (mode === 'off') return { mode };
  if (mode === 'withhold') return { mode };
@@ -78,7 +142,7 @@ export function readDisclosureConfig(env?: NodeJS.ProcessEnv): DisclosureConfig 
 }
 
 export function disclosureEnabled(): boolean {
- return (process.env.MCP_DISCLOSURE_REVIEW ?? 'off') !== 'off';
+ return currentDisclosureMethod() !== 'off';
 }
 
 // Across all MCP sessions in this process, no more than four requests are in flight.
