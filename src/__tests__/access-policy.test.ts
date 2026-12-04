@@ -400,4 +400,17 @@ describe('policy errors and logs carry no registry values', () => {
       warn.mockRestore();
     }
   });
+
+  it('refuses a disclosure value that is neither on nor off, without echoing it', () => {
+    const bad = { ...policy(), disclosure: HOSTILE_GROUP } as unknown as AccessPolicyV1;
+    let thrown: unknown;
+    try {
+      compilePolicy(bad, catalog(TOOLS), 'r1');
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(AccessPolicyError);
+    expect((thrown as AccessPolicyError).code).toBe('invalid_mode');
+    expect((thrown as Error).message).not.toContain('SECRET');
+  });
 });

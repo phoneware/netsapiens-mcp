@@ -42,6 +42,7 @@ export interface CompiledPolicy {
   readonly access: AccessMode;
   readonly content: Readonly<Record<ContentKind, ContentAction>>;
   readonly unclassifiedOutput: UnclassifiedOutput;
+  readonly disclosure?: AccessPolicyV1['disclosure'];
   /** Kinds whose tools and operations are refused. */
   readonly deniedKinds: readonly ContentKind[];
   /** Kinds whose fields are removed from results. */
@@ -163,6 +164,9 @@ export function compilePolicy(policy: AccessPolicyV1, catalog: ToolCatalogView, 
   if (unclassifiedOutput !== 'deny' && unclassifiedOutput !== 'allow') {
     throw new AccessPolicyError('invalid_mode', 'unclassifiedOutput must be deny or allow');
   }
+  if (policy.disclosure !== undefined && policy.disclosure !== 'on' && policy.disclosure !== 'off') {
+    throw new AccessPolicyError('invalid_mode', 'disclosure must be on or off');
+  }
   const allow = compilePatternList(policy.tools.allow, 'allow');
   const deny = compilePatternList(policy.tools.deny, 'deny');
   const content = compileContent(policy.content);
@@ -215,6 +219,7 @@ export function compilePolicy(policy: AccessPolicyV1, catalog: ToolCatalogView, 
     access,
     content: Object.freeze(content),
     unclassifiedOutput,
+    ...(policy.disclosure === undefined ? {} : { disclosure: policy.disclosure }),
     deniedKinds: Object.freeze(deniedKinds),
     strippedKinds: Object.freeze(strippedKinds),
     toolDecision,

@@ -6,7 +6,7 @@ This document is the contract. Any service that answers the request below with t
 
 ## Principles
 
-- **Narrow only.** The deployment's own guardrails run first and are the ceiling. The registry can remove capabilities. It cannot restore one the deployment disabled.
+- **Narrow only.** The deployment's own guardrails run first and are the ceiling. The registry can remove capabilities, not restore one the deployment disabled. The one exception is the disclosure override `off`, which lifts the deployment's disclosure withholding only when the deployment sets `MCP_DISCLOSURE_REGISTRY_OFF=honor`. See Disclosure override.
 - **Closed by default inside an enrolled tenant.** A tool is allowed only when an allow entry matches it. Use `["*"]` to allow every tool.
 - **Deny beats allow.** A deny entry that matches a tool removes it, whatever allow entries also match.
 - **Fail closed.** Anything the client cannot read as an authoritative decision is a registry error, and a registry error is never read as "not enrolled".
@@ -147,7 +147,7 @@ Any string is a valid reason, including the empty string and a string longer tha
 | `ttlSeconds` | An integer of at least 1. The client clamps it to 5 to 300 seconds. |
 | `reason` | Deny only. Any string, including an empty one. The client keeps a sanitized copy, as described under Decision response. |
 | `policy` | Allow only. Required. See Policy below. |
-| `critical` | An array of member names. Any non-empty array makes the whole response a contract error. |
+| `critical` | Optional array of member names. The known name is `disclosure`. An unknown name is a `critical` error. On an allow, `disclosure` requires `policy.disclosure: "on"` or the response is a `contract` error. A deny with only known names remains a deny. |
 | Any other member | Ignored. |
 
 A registry that adds a restriction this contract does not define must name it in `critical`. Ignoring an unknown member is safe only for members that do not restrict access. A client that does not understand a restriction would otherwise run without it.
@@ -161,6 +161,77 @@ A registry that adds a restriction this contract does not define must name it in
 | `content` | An object with all six kinds: `call_recording`, `transcript`, `voicemail`, `sms_text`, `ai_summary` and `fax_page`. Each is `deny`, `strip` or `allow`. A missing kind is a contract error. |
 | `unclassifiedOutput` | `deny` or `allow`. |
 | `platforms` | An array of at most 512 entries: an https URI, a `segment:` https URI, `loopback`, or `*`. See Platforms and redirect URIs. |
+| `disclosure` | Optional: `on` or `off`. Absent means the deployment setting applies. See Disclosure override. |
+
+### Disclosure override
+
+`disclosure` gives a domain the value `on` or `off`. Without a value, the domain gets the deployment's method, set by `MCP_DISCLOSURE_REVIEW`. Only a domain with no value, under a `shadow` deployment, is sent to the review service.
+
+- `on` gives the domain the `withhold` method in every deployment. The domain never reaches the review service.
+- `off` never reaches the review service. With the default, `MCP_DISCLOSURE_REGISTRY_OFF=withhold`, it keeps the withholding of a `withhold` or `shadow` deployment. With `honor`, it gets the `off` method in every deployment.
+
+| Deployment method | Unset | `on` | `off`, default `withhold` | `off`, `honor` |
+|---|---|---|---|---|
+| `off` | `off` | `withhold` | `off` | `off` |
+| `withhold` | `withhold` | `withhold` | `withhold` | `off` |
+| `shadow` | `shadow` | `withhold` | `withhold` | `off` |
+
+When one call touches several domains, it uses the method they all share. If they differ, it uses `withhold`. The review service is called only when the call's method is `shadow`. A request naming no target domain follows the caller's own decision, including a query spanning multiple domains.
+
+A registry names `disclosure` in `critical` on an allow that sets `on`, and omits the entry on an allow that sets `off` and on a deny. A connector that reads the value honors `on` with or without the entry. Once parsed, `critical` is discarded.
+
+The `allow-disclosure-on.json` fixture is:
+
+```json
+{
+  "version": 1,
+  "decision": "allow",
+  "revision": "9f2c1e7a40b3d6e1",
+  "ttlSeconds": 60,
+  "policy": {
+    "tools": { "allow": ["@curated"], "deny": ["@destructive"] },
+    "access": "read",
+    "content": {
+      "call_recording": "deny",
+      "transcript": "deny",
+      "voicemail": "deny",
+      "sms_text": "deny",
+      "ai_summary": "deny",
+      "fax_page": "deny"
+    },
+    "unclassifiedOutput": "deny",
+    "platforms": ["https://ai.example.com/oauth/callback"],
+    "disclosure": "on"
+  },
+  "critical": ["disclosure"]
+}
+```
+
+The `allow-disclosure-off.json` fixture is:
+
+```json
+{
+  "version": 1,
+  "decision": "allow",
+  "revision": "9f2c1e7a40b3d6e1",
+  "ttlSeconds": 60,
+  "policy": {
+    "tools": { "allow": ["@curated"], "deny": ["@destructive"] },
+    "access": "read",
+    "content": {
+      "call_recording": "deny",
+      "transcript": "deny",
+      "voicemail": "deny",
+      "sms_text": "deny",
+      "ai_summary": "deny",
+      "fax_page": "deny"
+    },
+    "unclassifiedOutput": "deny",
+    "platforms": ["https://ai.example.com/oauth/callback"],
+    "disclosure": "off"
+  }
+}
+```
 
 ## Parsing entry points
 
@@ -186,12 +257,14 @@ Embedders that return `res.json()` MUST use `parseRegistryDecisionValue`. Client
 | Body parses to a JSON string, which a body encoded twice does | Registry error, class `contract`. |
 | Body over 64 KiB | Registry error, class `oversize`. |
 | Contract violation | Registry error, class `contract`. |
-| Non-empty `critical` | Registry error, class `critical`. |
+| Unknown name in `critical` | Registry error, class `critical`. |
 | A deny names an unknown group, or the policy is otherwise not enforceable | Policy error. The result is `unavailable`. |
 
-The fixtures in `src/__tests__/fixtures/access/` show each class. A valid decision is `allow.json` or `deny.json`. The invalid examples are:
+The fixtures in `src/__tests__/fixtures/access/` show each class. Valid decisions include `allow.json`, `deny.json`, `allow-disclosure-on.json` and `allow-disclosure-off.json`. The invalid examples are:
 
 - `invalid-critical.json`: names a restriction the client does not understand.
+- `invalid-disclosure-value.json`: uses a disclosure value other than `on` or `off`.
+- `invalid-disclosure-critical-mismatch.json`: marks disclosure critical without setting it to `on`.
 - `invalid-missing-decision.json`: has no decision.
 - `invalid-missing-content-kind.json`: omits the `fax_page` content kind.
 - `invalid-bad-access.json`: uses an access mode that is neither `read` nor `write`.
@@ -385,5 +458,7 @@ For a profile set up as described above, and only for the accounts and domains t
 ## Versioning
 
 This is version 1. A change that adds a restriction through a member must either ship as a new version or name the restriction in `critical`, so an older client fails closed on it. A change that adds a member which does not restrict access may ship within version 1.
+
+A connector at 3.3.0 or earlier refuses any response whose `critical` list is not empty. To it, an `on` override is a registry error: it keeps its last known good decision until that expires, then fails closed. It ignores an `off` override and keeps the deployment's method, so a registry must not rely on an older connector applying `off`.
 
 A new platform entry form may ship within version 1 because a client that predates it refuses the whole response. A registry must not send a form to a client that predates it: that client uses its last known good decision and then becomes unavailable.
