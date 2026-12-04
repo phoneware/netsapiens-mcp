@@ -15,6 +15,7 @@ import {
 } from '../governance/disclosure.js';
 import { NetSapiensClient } from '../netsapiens-client.js';
 import { registerAllTools } from '../tools/index.js';
+import { logger } from '../utils/logger.js';
 import { allowView, createFakeEnforcer, type FakeEnforcer } from './support/fake-access-enforcer.js';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/disclosure/method-table.json', import.meta.url), 'utf8')) as {
@@ -71,6 +72,7 @@ async function session(
  home: DisclosureValue | undefined,
  domainOff: DisclosureDomainOff,
  foreign: Readonly<Record<string, AccessView>> = {},
+ role: 'domain_admin' | 'system_admin' = 'domain_admin',
 ): Promise<{ client: Client; enforcer: FakeEnforcer }> {
  vi.stubEnv('MCP_DISCLOSURE_REVIEW', deployment);
  vi.stubEnv('MCP_DISCLOSURE_REGISTRY_OFF', domainOff);
@@ -78,13 +80,13 @@ async function session(
  const enforcer = createFakeEnforcer(allow(home));
  for (const [domain, view] of Object.entries(foreign)) enforcer.setForeign(domain, view);
  const server = new Server({ name: 'domain-proof', version: '1' }, { capabilities: { tools: {} } });
- registerAllTools(server, new NetSapiensClient({ apiUrl: origin, apiToken: 'fake-token' }), 'domain_admin', undefined, undefined, enforcer);
+ registerAllTools(server, new NetSapiensClient({ apiUrl: origin, apiToken: 'fake-token' }), role, undefined, undefined, enforcer);
  const client = new Client({ name: 'domain-client', version: '1' });
  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
  const send = clientTransport.send.bind(clientTransport);
  clientTransport.send = (message, options) => send(message, {
   ...options,
-  authInfo: { token: 'fake', clientId: 'fake', scopes: [], extra: { nsDomain: 'home.example', nsUser: 'fixture', nsScope: 'Office Manager', nsApiUrl: origin } },
+  authInfo: { token: 'fake', clientId: 'fake', scopes: [], extra: { nsDomain: 'home.example', nsUser: 'fixture', nsScope: role === 'system_admin' ? 'Super User' : 'Office Manager', nsApiUrl: origin } },
  });
  await server.connect(serverTransport);
  await client.connect(clientTransport);
@@ -208,6 +210,55 @@ describe('domain disclosure methods', () => {
   ]);
   expect(JSON.stringify(on)).not.toMatch(/meta-|private-/);
   expect(JSON.stringify(off)).toContain('private-');
+ });
+ it.each(['get_accesslog', 'get_auditlog'])('%s protects an explicitly named foreign domain', async (tool) => {
+  const origin = await upstream();
+  const baseline = await session(origin, 'off', undefined, 'honor', { 'target.example': allow('off') }, 'system_admin');
+  const unprotected = await baseline.client.callTool({ name: 'call_api', arguments: {
+   tool_name: tool, args: { 'target-domain': 'target.example' },
+  } });
+  expect(JSON.stringify(unprotected)).toContain('private-');
+  const current = await session(origin, 'off', undefined, 'honor', { 'target.example': allow('on') }, 'system_admin');
+  const result = await current.client.callTool({ name: 'call_api', arguments: {
+   tool_name: tool, args: { 'target-domain': ' TARGET.EXAMPLE ' },
+  } });
+  expect(JSON.stringify(result)).not.toMatch(/meta-|private-/);
+  expect(current.enforcer.evaluations.some((entry) => entry.foreignTenant === 'target.example')).toBe(true);
+  expect(requests).toHaveLength(2);
+ });
+ it.each(['get_accesslog', 'get_auditlog'])('%s refuses an unavailable explicit foreign domain before upstream', async (tool) => {
+  const origin = await upstream();
+  const current = await session(origin, 'off', undefined, 'honor', { 'target.example': { kind: 'unavailable' } }, 'system_admin');
+  await expect(current.client.callTool({ name: 'call_api', arguments: {
+   tool_name: tool, args: { 'target-domain': 'target.example' },
+  } })).rejects.toThrow();
+  expect(requests).toHaveLength(0);
+ });
+ it.each(['get_accesslog', 'get_auditlog'])('%s withholds when home and foreign methods disagree', async (tool) => {
+  const origin = await upstream();
+  const current = await session(origin, 'withhold', undefined, 'honor', { 'target.example': allow('off') }, 'system_admin');
+  const result = await current.client.callTool({ name: 'call_api', arguments: {
+   tool_name: tool, args: { 'target-domain': 'target.example' },
+  } });
+  expect(JSON.stringify(result)).not.toMatch(/meta-|private-/);
+  expect(requests).toHaveLength(1);
+ });
+ it('rejects unknown fields and array selectors before any registry lookup or logging their values', async () => {
+  const info = vi.spyOn(logger, 'info').mockImplementation(() => {});
+  const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+  const origin = await upstream();
+  const current = await session(origin, 'off', undefined, 'honor');
+  const marker = 'canary-invalid-tenant-value';
+  for (const [name, args] of [
+   ['search_api', { query: 'users', domain: marker }],
+   ['recent_calls', { domain: [marker, 'another-invalid-value'] }],
+   ['call_api', { tool_name: 'recent_calls', args: { domain: [marker] } }],
+  ] as const) {
+   await expect(current.client.callTool({ name, arguments: args })).rejects.toThrow();
+  }
+  expect(current.enforcer.evaluations).toEqual([]);
+  expect(requests).toHaveLength(0);
+  expect(JSON.stringify([...info.mock.calls, ...warn.mock.calls])).not.toContain(marker);
  });
  it('refuses find_and_call for an on domain even through nested call_api', async () => {
   const origin = await upstream();

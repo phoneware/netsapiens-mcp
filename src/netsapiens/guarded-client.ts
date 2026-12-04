@@ -6,6 +6,8 @@ import type { ContentKind } from '../governance/types.js';
 import type { NetSapiensClient } from '../netsapiens-client.js';
 import type { AvailabilityContext } from './availability.js';
 import { isDestructiveV1Action, normalizeOperationKey } from './operation-key.js';
+import { InvalidTenantSelector, resolveTenantSelectors } from './tenant-selectors.js';
+import { isRecord } from '../utils/records.js';
 import {
   expandPathTemplate,
   hasPlaceholder,
@@ -86,6 +88,7 @@ export type GuardedOperation =
       readonly pathTemplate: string;
       readonly pathParams: Readonly<Record<string, unknown>> | undefined;
       readonly queryParams: Readonly<Record<string, unknown>> | undefined;
+      readonly body?: unknown;
     }
   | {
       readonly kind: 'v1';
@@ -110,19 +113,14 @@ export interface OperationGateOptions {
   readonly foreignDisclosure?: (value: CompiledPolicy['disclosure']) => void;
 }
 
-/** Explicit domains a request names, normalized. The self sentinel "~" and an empty value name no domain. */
-function explicitDomains(values: readonly unknown[]): string[] {
-  const domains = new Set<string>();
-  for (const value of values) {
-    const items: readonly unknown[] = Array.isArray(value) ? value : [value];
-    for (const item of items) {
-      if (item === undefined || item === null) continue;
-      const domain = String(item).trim().toLowerCase();
-      if (domain === '' || domain === '~') continue;
-      domains.add(domain);
-    }
+/** Resolve only supported selectors, without ever returning their contents in an error. */
+function operationTargets(key: string, sources: readonly (Readonly<Record<string, unknown>> | undefined)[]): string[] {
+  try {
+    return resolveTenantSelectors(key, sources);
+  } catch (error) {
+    if (error instanceof InvalidTenantSelector) throw new OperationRefusedError(key, 'invalid_tenant_selector', NOT_PERMITTED);
+    throw error;
   }
-  return [...domains];
 }
 
 function refuseUnlessAllowed(operationKey: string, decision: PolicyDecision): void {
@@ -175,7 +173,7 @@ async function admitV1(op: Extract<GuardedOperation, { kind: 'v1' }>, options: O
     ? { kind: 'v2' as const, method: 'DELETE', key }
     : { kind: 'v1' as const, action: op.action, key };
   refuseUnlessAllowed(key, options.policy.operationDecision(ref));
-  await admitTargets(key, ref, explicitDomains([op.params?.domain]), options);
+  await admitTargets(key, ref, operationTargets(key, [op.params]), options);
 }
 
 async function admitV2(op: Extract<GuardedOperation, { kind: 'v2' }>, options: OperationGateOptions): Promise<void> {
@@ -195,7 +193,7 @@ async function admitV2(op: Extract<GuardedOperation, { kind: 'v2' }>, options: O
   }
   const ref = { kind: 'v2' as const, method: op.method.toUpperCase(), key };
   refuseUnlessAllowed(key, options.policy.operationDecision(ref));
-  await admitTargets(key, ref, explicitDomains([op.pathParams?.domain, op.queryParams?.domain]), options);
+  await admitTargets(key, ref, operationTargets(key, [op.pathParams, op.queryParams, isRecord(op.body) ? op.body : undefined]), options);
 }
 
 /** The gate a dispatch applies to every NetSapiens request it makes. */
@@ -236,6 +234,7 @@ function gatedClient(
             pathTemplate: opts.pathTemplate,
             pathParams: opts.pathParams,
             queryParams: opts.queryParams,
+            body: opts.body,
           });
           if (availabilityContext !== undefined) {
             const key = normalizeOperationKey(opts.method, opts.pathTemplate);
