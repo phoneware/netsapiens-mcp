@@ -45,7 +45,7 @@ jobs:
           docker logs fs-emu; exit 1
       - name: Prepare isolated signed-proof mounts
         run: sudo chmod 0777 /opt /run
-      - run: npm run check:cutover && npx vitest run --no-file-parallelism --testTimeout=120000 --hookTimeout=120000
+      - run: npm test -- --no-file-parallelism --testTimeout=120000 --hookTimeout=120000
         env:
           FIRESTORE_EMULATOR_HOST: localhost:8080
           GOOGLE_CLOUD_PROJECT: firestore-test
@@ -161,6 +161,7 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      - run: npm run generate:catalog
       - run: npx vitest run src/store/__tests__/sqlite.test.ts src/__tests__/config-store.test.ts --testTimeout=120000 --hookTimeout=120000
 
   ci:

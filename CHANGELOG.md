@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 3.5.0
+
+### Added
+
+- A versioned tool catalog with readable descriptions, policy groups, content classifications, API operations and a SHA-256 sidecar. The package exports both files.
+- `/health` reports tool mode, read-only and promotion settings, disabled tool patterns and actions, and the catalog version, hash and runnable count.
+
+### Compatibility
+
+- Tool names, access enforcement and registry decisions are unchanged. The catalog lists multipart-only generated tools separately because dispatch refuses them.
+
 ## 3.4.0
 
 ### Added

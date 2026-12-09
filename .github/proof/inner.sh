@@ -178,6 +178,7 @@ run_phase check-cutover npm run check:cutover
 current=committed-source
 python3 "$stage/check-tree.py" compare "$stage/source.tar" "$work/src"
 phase "$current" passed
+run_phase catalog npm run generate:catalog
 
 [ ! -e "$work/vitest.json" ] || { echo 'proof: vitest output already exists' >&2; exit 1; }
 run_phase vitest npx vitest run --no-file-parallelism --testTimeout=120000 --hookTimeout=120000 \

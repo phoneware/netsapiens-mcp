@@ -12,6 +12,9 @@ on:
       - 'src/**'
       - 'package.json'
       - 'package-lock.json'
+      - 'catalog/**'
+      - 'scripts/generate-catalog.ts'
+      - 'scripts/catalog-text.ts'
       - '.github/workflows/cutover-proof.yml'
 permissions:
   contents: read
@@ -41,6 +44,8 @@ jobs:
           docker logs fs-emu; exit 1
       - name: Permit the fixed factory mounts on this disposable runner
         run: sudo chmod 0777 /opt /run
+      - name: Generate tool catalog
+        run: npm run generate:catalog
       - name: Gated cutover suites (serial, emulator)
         env:
           NETSAPIENS_CUTOVER_CONTAINER: '1'
