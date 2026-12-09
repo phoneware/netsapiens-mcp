@@ -8,6 +8,7 @@
  */
 
 import { randomUUID, createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { Socket } from 'node:net';
 import express from 'express';
@@ -51,6 +52,16 @@ import { createAvailabilityContext, type AvailabilityContext } from './netsapien
 import { createGuardedClient } from './netsapiens/guarded-client.js';
 import { loadAccessRegistryConfig, readAccessRegistryEnv, type AccessRegistryConfig } from './access/config.js';
 import { createAccessEnforcer, type CausedAccessEnforcer } from './access/enforcer.js';
+
+let catalogInfo: { version: string; sha256: string; count: number } | undefined;
+function getCatalogInfo(): { version: string; sha256: string; count: number } {
+ if (catalogInfo) return catalogInfo;
+ const bytes = readFileSync(new URL('../build/catalog/tool-catalog.json', import.meta.url));
+ const catalog = JSON.parse(bytes.toString('utf8')) as { version: string; tools: unknown[] };
+ catalogInfo = { version: catalog.version, sha256: createHash('sha256').update(bytes).digest('hex'), count: catalog.tools.length };
+ return catalogInfo;
+}
+
 // ---------------------------------------------------------------------------
 // Authenticated request type
 // ---------------------------------------------------------------------------
@@ -591,6 +602,14 @@ function wireApp(
    netsapiens: indexedNetsapiens,
    ...(access === undefined ? {} : { accessRegistry: 'enforced' as const }),
    disclosureReview,
+   tools: {
+    mode: (process.env.MCP_TOOL_MODE || '').toLowerCase() === 'full' ? 'full' : 'curated',
+    readOnly: process.env.MCP_READ_ONLY === 'true',
+    promotion: process.env.MCP_DISABLE_PROMOTION !== 'true',
+    disabledTools: (process.env.MCP_DISABLED_TOOLS || '').split(',').map((value) => value.trim()).filter(Boolean),
+    disabledActions: (process.env.MCP_DISABLED_ACTIONS || '').split(',').map((value) => value.trim()).filter(Boolean),
+    catalog: getCatalogInfo(),
+   },
    });
   } catch (err) {
    console.error('ERROR IN /health:', err);

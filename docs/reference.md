@@ -2,6 +2,12 @@
 
 Role tiers, supported NetSapiens versions, storage, security limits, every environment variable, and library usage. Back to the [README](https://github.com/phoneware/netsapiens-mcp#readme).
 
+## Tool catalog and health
+
+The package exports `netsapiens-mcp/tool-catalog.json` and `netsapiens-mcp/tool-catalog.json.sha256`. The catalog describes each runnable tool, its API operations, access groups and content classifications. It also names generated tools shadowed by built-in tools and multipart uploads the connector cannot run.
+
+`GET /health` reports the active tool mode, read-only and promotion settings, disabled tool patterns and disabled actions. Its `tools.catalog` object gives the catalog version, SHA-256 and runnable tool count. Compare the hash with the exact catalog bytes before using a local copy to display permissions.
+
 ## Role Tiers
 
 Tools are filtered by the authenticated user's NetSapiens role tier:

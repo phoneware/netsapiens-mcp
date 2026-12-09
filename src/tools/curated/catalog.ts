@@ -1,9 +1,6 @@
 /**
- * The curated tool catalog — ~28 task-shaped composites covering everyday
- * user, agent, and domain-admin workflows on NetSapiens. Each is one or two
- * `client.request()` calls underneath; we shape the args and the response
- * so the model has a small, intentional surface to work from instead of the
- * full 700+ generated registry.
+ * The curated catalog contains task-shaped tools for user, agent and domain
+ * workflows. Each combines NetSapiens calls into a focused interface.
  *
  * `~` in NS paths means "the authenticated user / their domain", so
  * `my_*` and self-service tools just substitute `~`.

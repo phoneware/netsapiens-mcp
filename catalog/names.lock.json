@@ -1,0 +1,4320 @@
+{
+  "baseline": "3.5.0",
+  "names": {
+    "accept_message_session": {
+      "since": "3.5.0"
+    },
+    "active_calls": {
+      "since": "3.5.0"
+    },
+    "add_allowed_ip": {
+      "since": "3.5.0"
+    },
+    "add_avatar_shared_generic_use": {
+      "since": "3.5.0"
+    },
+    "add_domain_contact_avatar": {
+      "since": "3.5.0"
+    },
+    "add_shared_avatar": {
+      "since": "3.5.0"
+    },
+    "add_update_avatar_domains_sshared_contact": {
+      "since": "3.5.0"
+    },
+    "add_update_avatar_user_scontact": {
+      "since": "3.5.0"
+    },
+    "add_user_avatar": {
+      "since": "3.5.0"
+    },
+    "add_user_contact_avatar": {
+      "since": "3.5.0"
+    },
+    "agent_dashboard": {
+      "since": "3.5.0"
+    },
+    "agent_login": {
+      "since": "3.5.0"
+    },
+    "agent_logout": {
+      "since": "3.5.0"
+    },
+    "agent_manual": {
+      "since": "3.5.0"
+    },
+    "agent_single_call": {
+      "since": "3.5.0"
+    },
+    "agent_statistics": {
+      "since": "3.5.0"
+    },
+    "agent_status": {
+      "since": "3.5.0"
+    },
+    "block_ip": {
+      "since": "3.5.0"
+    },
+    "bulk_create_callcenter_codes": {
+      "since": "3.5.0"
+    },
+    "call_api": {
+      "since": "3.5.0"
+    },
+    "call_details": {
+      "since": "3.5.0"
+    },
+    "call_statistics": {
+      "since": "3.5.0"
+    },
+    "call_trace": {
+      "since": "3.5.0"
+    },
+    "call_volume": {
+      "since": "3.5.0"
+    },
+    "cancel_recordingentry_sync_job": {
+      "since": "3.5.0"
+    },
+    "check_email_verified": {
+      "since": "3.5.0"
+    },
+    "control_service": {
+      "since": "3.5.0"
+    },
+    "copy_brand": {
+      "since": "3.5.0"
+    },
+    "copy_brand_domain_scoped": {
+      "since": "3.5.0"
+    },
+    "count_admin_only_dialrules": {
+      "since": "3.5.0"
+    },
+    "count_all_connections": {
+      "since": "3.5.0"
+    },
+    "count_auto_attendants_in_domain": {
+      "since": "3.5.0"
+    },
+    "count_call_center_reports": {
+      "since": "3.5.0"
+    },
+    "count_call_queues": {
+      "since": "3.5.0"
+    },
+    "count_callcenter_codes": {
+      "since": "3.5.0"
+    },
+    "count_cdrschedules_systemwide": {
+      "since": "3.5.0"
+    },
+    "count_custom_scopes": {
+      "since": "3.5.0"
+    },
+    "count_departments": {
+      "since": "3.5.0"
+    },
+    "count_devices": {
+      "since": "3.5.0"
+    },
+    "count_dialplans": {
+      "since": "3.5.0"
+    },
+    "count_dialplans_for_domain": {
+      "since": "3.5.0"
+    },
+    "count_domain": {
+      "since": "3.5.0"
+    },
+    "count_domain_agents": {
+      "since": "3.5.0"
+    },
+    "count_domain_callqueues": {
+      "since": "3.5.0"
+    },
+    "count_domain_contacts": {
+      "since": "3.5.0"
+    },
+    "count_domain_parks": {
+      "since": "3.5.0"
+    },
+    "count_domain_phonenumbers": {
+      "since": "3.5.0"
+    },
+    "count_domain_service_codes": {
+      "since": "3.5.0"
+    },
+    "count_domain_sms_numbers": {
+      "since": "3.5.0"
+    },
+    "count_domain_templates": {
+      "since": "3.5.0"
+    },
+    "count_domains": {
+      "since": "3.5.0"
+    },
+    "count_message_sessions": {
+      "since": "3.5.0"
+    },
+    "count_msg_user": {
+      "since": "3.5.0"
+    },
+    "count_nms_configs": {
+      "since": "3.5.0"
+    },
+    "count_parks": {
+      "since": "3.5.0"
+    },
+    "count_phonenumbers": {
+      "since": "3.5.0"
+    },
+    "count_phones_in_domain": {
+      "since": "3.5.0"
+    },
+    "count_platform_quotas": {
+      "since": "3.5.0"
+    },
+    "count_polocies": {
+      "since": "3.5.0"
+    },
+    "count_processes": {
+      "since": "3.5.0"
+    },
+    "count_recordingentries": {
+      "since": "3.5.0"
+    },
+    "count_recordingentries_for_server": {
+      "since": "3.5.0"
+    },
+    "count_recordingservers": {
+      "since": "3.5.0"
+    },
+    "count_routes": {
+      "since": "3.5.0"
+    },
+    "count_service_codes": {
+      "since": "3.5.0"
+    },
+    "count_sms_numbers": {
+      "since": "3.5.0"
+    },
+    "count_template_variables": {
+      "since": "3.5.0"
+    },
+    "count_timeframes_domain_all_users": {
+      "since": "3.5.0"
+    },
+    "count_users": {
+      "since": "3.5.0"
+    },
+    "create_address_endpoint": {
+      "since": "3.5.0"
+    },
+    "create_address_for_domain": {
+      "since": "3.5.0"
+    },
+    "create_address_for_user": {
+      "since": "3.5.0"
+    },
+    "create_admin_only_dialplan": {
+      "since": "3.5.0"
+    },
+    "create_admin_only_dialrule": {
+      "since": "3.5.0"
+    },
+    "create_agent": {
+      "since": "3.5.0"
+    },
+    "create_archive_config": {
+      "since": "3.5.0"
+    },
+    "create_brand_default": {
+      "since": "3.5.0"
+    },
+    "create_brand_default_for_brand": {
+      "since": "3.5.0"
+    },
+    "create_call_center_report": {
+      "since": "3.5.0"
+    },
+    "create_call_disposition_domain": {
+      "since": "3.5.0"
+    },
+    "create_call_trace_share": {
+      "since": "3.5.0"
+    },
+    "create_call_trace_share_domain": {
+      "since": "3.5.0"
+    },
+    "create_callcenter_code": {
+      "since": "3.5.0"
+    },
+    "create_callqueue": {
+      "since": "3.5.0"
+    },
+    "create_cdr_call_trace_share": {
+      "since": "3.5.0"
+    },
+    "create_cdrschedule": {
+      "since": "3.5.0"
+    },
+    "create_cdrschedule_reseller": {
+      "since": "3.5.0"
+    },
+    "create_cdrschedule_systemwide": {
+      "since": "3.5.0"
+    },
+    "create_chart": {
+      "since": "3.5.0"
+    },
+    "create_configuration": {
+      "since": "3.5.0"
+    },
+    "create_connection": {
+      "since": "3.5.0"
+    },
+    "create_custom_scope": {
+      "since": "3.5.0"
+    },
+    "create_dashboard": {
+      "since": "3.5.0"
+    },
+    "create_default": {
+      "since": "3.5.0"
+    },
+    "create_default_domain": {
+      "since": "3.5.0"
+    },
+    "create_default_reseller": {
+      "since": "3.5.0"
+    },
+    "create_device": {
+      "since": "3.5.0"
+    },
+    "create_device_model": {
+      "since": "3.5.0"
+    },
+    "create_device_model_override": {
+      "since": "3.5.0"
+    },
+    "create_device_profile": {
+      "since": "3.5.0"
+    },
+    "create_dialpolicy_in_domain": {
+      "since": "3.5.0"
+    },
+    "create_dialrule": {
+      "since": "3.5.0"
+    },
+    "create_domain": {
+      "since": "3.5.0"
+    },
+    "create_domain_connection": {
+      "since": "3.5.0"
+    },
+    "create_domain_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "create_domain_oidcprovider": {
+      "since": "3.5.0"
+    },
+    "create_domain_park": {
+      "since": "3.5.0"
+    },
+    "create_domain_provisioning_default": {
+      "since": "3.5.0"
+    },
+    "create_domain_quota": {
+      "since": "3.5.0"
+    },
+    "create_domain_route_profile": {
+      "since": "3.5.0"
+    },
+    "create_domain_service_code": {
+      "since": "3.5.0"
+    },
+    "create_domain_setting": {
+      "since": "3.5.0"
+    },
+    "create_fax_number": {
+      "since": "3.5.0"
+    },
+    "create_greeting_base64": {
+      "since": "3.5.0"
+    },
+    "create_greeting_file_upload": {
+      "since": "3.5.0"
+    },
+    "create_greeting_tts": {
+      "since": "3.5.0"
+    },
+    "create_image_base64": {
+      "since": "3.5.0"
+    },
+    "create_image_file_upload": {
+      "since": "3.5.0"
+    },
+    "create_inbox_domain": {
+      "since": "3.5.0"
+    },
+    "create_inbox_member_domain": {
+      "since": "3.5.0"
+    },
+    "create_inbox_sms_number_domain": {
+      "since": "3.5.0"
+    },
+    "create_licf_config": {
+      "since": "3.5.0"
+    },
+    "create_meeting_video_token": {
+      "since": "3.5.0"
+    },
+    "create_message_session": {
+      "since": "3.5.0"
+    },
+    "create_moh_domain_base64": {
+      "since": "3.5.0"
+    },
+    "create_moh_domain_file_upload": {
+      "since": "3.5.0"
+    },
+    "create_moh_domain_tts": {
+      "since": "3.5.0"
+    },
+    "create_moh_user_base64": {
+      "since": "3.5.0"
+    },
+    "create_moh_user_file_upload": {
+      "since": "3.5.0"
+    },
+    "create_moh_user_tts": {
+      "since": "3.5.0"
+    },
+    "create_msg_domain_file_upload": {
+      "since": "3.5.0"
+    },
+    "create_ndp_config": {
+      "since": "3.5.0"
+    },
+    "create_ndp_server": {
+      "since": "3.5.0"
+    },
+    "create_networktest_domain": {
+      "since": "3.5.0"
+    },
+    "create_networktest_user": {
+      "since": "3.5.0"
+    },
+    "create_new_brand": {
+      "since": "3.5.0"
+    },
+    "create_new_brand_domain_scoped": {
+      "since": "3.5.0"
+    },
+    "create_nmc_config": {
+      "since": "3.5.0"
+    },
+    "create_nms_config": {
+      "since": "3.5.0"
+    },
+    "create_ns_api_configuration": {
+      "since": "3.5.0"
+    },
+    "create_oidcprovider": {
+      "since": "3.5.0"
+    },
+    "create_package_repository": {
+      "since": "3.5.0"
+    },
+    "create_park_unscoped": {
+      "since": "3.5.0"
+    },
+    "create_permission": {
+      "since": "3.5.0"
+    },
+    "create_permission_domain": {
+      "since": "3.5.0"
+    },
+    "create_phonenumber": {
+      "since": "3.5.0"
+    },
+    "create_platform_quota": {
+      "since": "3.5.0"
+    },
+    "create_recording_storage": {
+      "since": "3.5.0"
+    },
+    "create_recordingentry": {
+      "since": "3.5.0"
+    },
+    "create_recordingentry_for_server": {
+      "since": "3.5.0"
+    },
+    "create_recordingserver": {
+      "since": "3.5.0"
+    },
+    "create_reseller": {
+      "since": "3.5.0"
+    },
+    "create_reseller_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "create_reseller_quota": {
+      "since": "3.5.0"
+    },
+    "create_reseller_setting": {
+      "since": "3.5.0"
+    },
+    "create_service_code": {
+      "since": "3.5.0"
+    },
+    "create_site_provisioning_default": {
+      "since": "3.5.0"
+    },
+    "create_sms_block_for_user": {
+      "since": "3.5.0"
+    },
+    "create_sms_carrier": {
+      "since": "3.5.0"
+    },
+    "create_smsnumber": {
+      "since": "3.5.0"
+    },
+    "create_subscription": {
+      "since": "3.5.0"
+    },
+    "create_subscription_domain": {
+      "since": "3.5.0"
+    },
+    "create_system_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "create_system_setting": {
+      "since": "3.5.0"
+    },
+    "create_template_base64": {
+      "since": "3.5.0"
+    },
+    "create_translation": {
+      "since": "3.5.0"
+    },
+    "create_ui_extension": {
+      "since": "3.5.0"
+    },
+    "create_ui_extension_access_rule": {
+      "since": "3.5.0"
+    },
+    "create_user": {
+      "since": "3.5.0"
+    },
+    "create_user_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "create_user_setting": {
+      "since": "3.5.0"
+    },
+    "delete": {
+      "since": "3.5.0"
+    },
+    "delete_address_endpoint": {
+      "since": "3.5.0"
+    },
+    "delete_address_for_domain": {
+      "since": "3.5.0"
+    },
+    "delete_address_for_user": {
+      "since": "3.5.0"
+    },
+    "delete_admin_only_dialplan": {
+      "since": "3.5.0"
+    },
+    "delete_admin_only_dialrule": {
+      "since": "3.5.0"
+    },
+    "delete_agent": {
+      "since": "3.5.0"
+    },
+    "delete_archive_config": {
+      "since": "3.5.0"
+    },
+    "delete_asset_domain_scoped": {
+      "since": "3.5.0"
+    },
+    "delete_brand": {
+      "since": "3.5.0"
+    },
+    "delete_brand_asset": {
+      "since": "3.5.0"
+    },
+    "delete_brand_default": {
+      "since": "3.5.0"
+    },
+    "delete_brand_domain_scoped": {
+      "since": "3.5.0"
+    },
+    "delete_call_center_report": {
+      "since": "3.5.0"
+    },
+    "delete_call_trace_share": {
+      "since": "3.5.0"
+    },
+    "delete_call_trace_share_domain": {
+      "since": "3.5.0"
+    },
+    "delete_callcenter_code": {
+      "since": "3.5.0"
+    },
+    "delete_callqueue": {
+      "since": "3.5.0"
+    },
+    "delete_cdrschedule": {
+      "since": "3.5.0"
+    },
+    "delete_cdrschedule_reseller": {
+      "since": "3.5.0"
+    },
+    "delete_cdrschedule_systemwide": {
+      "since": "3.5.0"
+    },
+    "delete_chart": {
+      "since": "3.5.0"
+    },
+    "delete_config_definitions_by_config_name": {
+      "since": "3.5.0"
+    },
+    "delete_config_key": {
+      "since": "3.5.0"
+    },
+    "delete_configuration": {
+      "since": "3.5.0"
+    },
+    "delete_connection": {
+      "since": "3.5.0"
+    },
+    "delete_custom_scope": {
+      "since": "3.5.0"
+    },
+    "delete_dashboard": {
+      "since": "3.5.0"
+    },
+    "delete_default": {
+      "since": "3.5.0"
+    },
+    "delete_default_domain": {
+      "since": "3.5.0"
+    },
+    "delete_default_reseller": {
+      "since": "3.5.0"
+    },
+    "delete_device": {
+      "since": "3.5.0"
+    },
+    "delete_device_model": {
+      "since": "3.5.0"
+    },
+    "delete_device_model_override": {
+      "since": "3.5.0"
+    },
+    "delete_device_model_overrides_raw": {
+      "since": "3.5.0"
+    },
+    "delete_device_profile": {
+      "since": "3.5.0"
+    },
+    "delete_dialpolicy_by_policy": {
+      "since": "3.5.0"
+    },
+    "delete_dialrule": {
+      "since": "3.5.0"
+    },
+    "delete_domain": {
+      "since": "3.5.0"
+    },
+    "delete_domain_contact_avatar": {
+      "since": "3.5.0"
+    },
+    "delete_domain_contact_avatar_file": {
+      "since": "3.5.0"
+    },
+    "delete_domain_contacts_by_name": {
+      "since": "3.5.0"
+    },
+    "delete_domain_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "delete_domain_oidcprovider": {
+      "since": "3.5.0"
+    },
+    "delete_domain_park": {
+      "since": "3.5.0"
+    },
+    "delete_domain_provisioning_default": {
+      "since": "3.5.0"
+    },
+    "delete_domain_provisioning_defaults_raw": {
+      "since": "3.5.0"
+    },
+    "delete_domain_quota": {
+      "since": "3.5.0"
+    },
+    "delete_domain_route_profile": {
+      "since": "3.5.0"
+    },
+    "delete_domain_service_code": {
+      "since": "3.5.0"
+    },
+    "delete_domain_setting": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_conferences_by_conference": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_conferences_by_conference_participants_by_participant": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_connections_by_connection_id": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_contacts_by_contact_id": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_dialplans_by_dialplan": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_dialpolicy_by_policy": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_number_filters": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_phoneconfiguration_by_mac": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_phones": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_phonetemplates_by_name": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_smsblocks_by_id": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_timeframes_by_id_1": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_timeframes_by_id_2": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_timeframes_by_id_3": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_timeframes_by_id_4": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_answerrules_by_timeframe": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_autoattendants_by_prompt": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_calls_by_call_id": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_calls_by_call_id_reject": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_contacts_by_contact_id": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_host": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_meetings_by_meeting": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_number_filters": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_timeframes_by_id_1": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_timeframes_by_id_2": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_timeframes_by_id_3": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_timeframes_by_id_4": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_users_by_user_vmailnag": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_video": {
+      "since": "3.5.0"
+    },
+    "delete_domains_by_domain_video_subscription_by_slug": {
+      "since": "3.5.0"
+    },
+    "delete_fax": {
+      "since": "3.5.0"
+    },
+    "delete_fax_number": {
+      "since": "3.5.0"
+    },
+    "delete_faxes": {
+      "since": "3.5.0"
+    },
+    "delete_generic_avatar": {
+      "since": "3.5.0"
+    },
+    "delete_greeting": {
+      "since": "3.5.0"
+    },
+    "delete_image": {
+      "since": "3.5.0"
+    },
+    "delete_inbox_domain": {
+      "since": "3.5.0"
+    },
+    "delete_inbox_member_domain": {
+      "since": "3.5.0"
+    },
+    "delete_inbox_sms_number_domain": {
+      "since": "3.5.0"
+    },
+    "delete_licf_config": {
+      "since": "3.5.0"
+    },
+    "delete_messagesession": {
+      "since": "3.5.0"
+    },
+    "delete_moh_domain": {
+      "since": "3.5.0"
+    },
+    "delete_moh_user": {
+      "since": "3.5.0"
+    },
+    "delete_msg_domain": {
+      "since": "3.5.0"
+    },
+    "delete_msg_user": {
+      "since": "3.5.0"
+    },
+    "delete_ndp_config": {
+      "since": "3.5.0"
+    },
+    "delete_ndp_server": {
+      "since": "3.5.0"
+    },
+    "delete_networktest": {
+      "since": "3.5.0"
+    },
+    "delete_networktest_domain": {
+      "since": "3.5.0"
+    },
+    "delete_networktest_user": {
+      "since": "3.5.0"
+    },
+    "delete_nmc_config": {
+      "since": "3.5.0"
+    },
+    "delete_nms_config": {
+      "since": "3.5.0"
+    },
+    "delete_ns_api_configuration": {
+      "since": "3.5.0"
+    },
+    "delete_oidcprovider": {
+      "since": "3.5.0"
+    },
+    "delete_package_repository": {
+      "since": "3.5.0"
+    },
+    "delete_permission": {
+      "since": "3.5.0"
+    },
+    "delete_permission_domain": {
+      "since": "3.5.0"
+    },
+    "delete_phonenumber": {
+      "since": "3.5.0"
+    },
+    "delete_phones": {
+      "since": "3.5.0"
+    },
+    "delete_platform_quota": {
+      "since": "3.5.0"
+    },
+    "delete_recording_storage": {
+      "since": "3.5.0"
+    },
+    "delete_recordingentry": {
+      "since": "3.5.0"
+    },
+    "delete_recordingentry_for_server": {
+      "since": "3.5.0"
+    },
+    "delete_recordingserver": {
+      "since": "3.5.0"
+    },
+    "delete_reseller": {
+      "since": "3.5.0"
+    },
+    "delete_reseller_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "delete_reseller_quota": {
+      "since": "3.5.0"
+    },
+    "delete_reseller_setting": {
+      "since": "3.5.0"
+    },
+    "delete_route": {
+      "since": "3.5.0"
+    },
+    "delete_route_2": {
+      "since": "3.5.0"
+    },
+    "delete_route_3": {
+      "since": "3.5.0"
+    },
+    "delete_route_con": {
+      "since": "3.5.0"
+    },
+    "delete_route_con_2": {
+      "since": "3.5.0"
+    },
+    "delete_route_profile": {
+      "since": "3.5.0"
+    },
+    "delete_service_code": {
+      "since": "3.5.0"
+    },
+    "delete_site": {
+      "since": "3.5.0"
+    },
+    "delete_site_provisioning_default": {
+      "since": "3.5.0"
+    },
+    "delete_site_provisioning_defaults_raw": {
+      "since": "3.5.0"
+    },
+    "delete_sms_carrier": {
+      "since": "3.5.0"
+    },
+    "delete_smsnumber": {
+      "since": "3.5.0"
+    },
+    "delete_speech_word_domain": {
+      "since": "3.5.0"
+    },
+    "delete_subscription": {
+      "since": "3.5.0"
+    },
+    "delete_subscription_domain": {
+      "since": "3.5.0"
+    },
+    "delete_system_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "delete_system_setting": {
+      "since": "3.5.0"
+    },
+    "delete_template": {
+      "since": "3.5.0"
+    },
+    "delete_translation": {
+      "since": "3.5.0"
+    },
+    "delete_ui_extension": {
+      "since": "3.5.0"
+    },
+    "delete_ui_extension_access_rule": {
+      "since": "3.5.0"
+    },
+    "delete_unused_packages": {
+      "since": "3.5.0"
+    },
+    "delete_user": {
+      "since": "3.5.0"
+    },
+    "delete_user_avatar": {
+      "since": "3.5.0"
+    },
+    "delete_user_avatar_file": {
+      "since": "3.5.0"
+    },
+    "delete_user_contact_avatar": {
+      "since": "3.5.0"
+    },
+    "delete_user_contact_avatar_file": {
+      "since": "3.5.0"
+    },
+    "delete_user_contacts_by_name": {
+      "since": "3.5.0"
+    },
+    "delete_user_email_reports": {
+      "since": "3.5.0"
+    },
+    "delete_user_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "delete_user_setting": {
+      "since": "3.5.0"
+    },
+    "delete_voicemail": {
+      "since": "3.5.0"
+    },
+    "deploy_ui_extension_version": {
+      "since": "3.5.0"
+    },
+    "deprovision_call_queue": {
+      "since": "3.5.0"
+    },
+    "deprovision_user": {
+      "since": "3.5.0"
+    },
+    "diagnose_call": {
+      "since": "3.5.0"
+    },
+    "domain_billing": {
+      "since": "3.5.0"
+    },
+    "download_asset_binary_domain_scoped": {
+      "since": "3.5.0"
+    },
+    "download_brand_asset_binary": {
+      "since": "3.5.0"
+    },
+    "download_call_trace_share_text": {
+      "since": "3.5.0"
+    },
+    "download_cdrschedule_export": {
+      "since": "3.5.0"
+    },
+    "download_cdrschedule_export_reseller": {
+      "since": "3.5.0"
+    },
+    "download_cdrschedule_export_systemwide": {
+      "since": "3.5.0"
+    },
+    "download_domain_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "download_fax": {
+      "since": "3.5.0"
+    },
+    "download_fax_thumbnail": {
+      "since": "3.5.0"
+    },
+    "download_reseller_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "download_system_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "download_user_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "edit_oidcprovider": {
+      "since": "3.5.0"
+    },
+    "end_call": {
+      "since": "3.5.0"
+    },
+    "export_call_trace": {
+      "since": "3.5.0"
+    },
+    "export_call_trace_domain": {
+      "since": "3.5.0"
+    },
+    "export_call_trace_domain_query": {
+      "since": "3.5.0"
+    },
+    "export_call_trace_query": {
+      "since": "3.5.0"
+    },
+    "find_and_call": {
+      "since": "3.5.0"
+    },
+    "find_contact": {
+      "since": "3.5.0"
+    },
+    "find_device": {
+      "since": "3.5.0"
+    },
+    "find_domain": {
+      "since": "3.5.0"
+    },
+    "find_phone_number": {
+      "since": "3.5.0"
+    },
+    "find_user": {
+      "since": "3.5.0"
+    },
+    "forward_voicemail": {
+      "since": "3.5.0"
+    },
+    "get_accesslog": {
+      "since": "3.5.0"
+    },
+    "get_active_brand_for_domain_by_hostname": {
+      "since": "3.5.0"
+    },
+    "get_active_brand_for_reseller_by_hostname": {
+      "since": "3.5.0"
+    },
+    "get_address_endpoint": {
+      "since": "3.5.0"
+    },
+    "get_address_endpoints_for_domain": {
+      "since": "3.5.0"
+    },
+    "get_address_for_domain": {
+      "since": "3.5.0"
+    },
+    "get_address_using_address_id": {
+      "since": "3.5.0"
+    },
+    "get_addresses_count_for_domain": {
+      "since": "3.5.0"
+    },
+    "get_addresses_for_domain": {
+      "since": "3.5.0"
+    },
+    "get_addresses_for_user": {
+      "since": "3.5.0"
+    },
+    "get_all_smsnumbers_system": {
+      "since": "3.5.0"
+    },
+    "get_all_translations_for_locale": {
+      "since": "3.5.0"
+    },
+    "get_asset_metadata_domain_scoped": {
+      "since": "3.5.0"
+    },
+    "get_auditlog": {
+      "since": "3.5.0"
+    },
+    "get_avatar_image": {
+      "since": "3.5.0"
+    },
+    "get_avatar_image_by_size": {
+      "since": "3.5.0"
+    },
+    "get_brands_for_domain": {
+      "since": "3.5.0"
+    },
+    "get_brands_for_domain_by_hostname": {
+      "since": "3.5.0"
+    },
+    "get_brands_for_reseller": {
+      "since": "3.5.0"
+    },
+    "get_brands_for_reseller_by_hostname": {
+      "since": "3.5.0"
+    },
+    "get_call_trace": {
+      "since": "3.5.0"
+    },
+    "get_callcenter_code": {
+      "since": "3.5.0"
+    },
+    "get_cdrs": {
+      "since": "3.5.0"
+    },
+    "get_cdrs_count": {
+      "since": "3.5.0"
+    },
+    "get_config": {
+      "since": "3.5.0"
+    },
+    "get_config_definitions": {
+      "since": "3.5.0"
+    },
+    "get_config_definitions_by_config_name": {
+      "since": "3.5.0"
+    },
+    "get_config_key": {
+      "since": "3.5.0"
+    },
+    "get_configurations_count": {
+      "since": "3.5.0"
+    },
+    "get_connections": {
+      "since": "3.5.0"
+    },
+    "get_core_status": {
+      "since": "3.5.0"
+    },
+    "get_cradle2grave": {
+      "since": "3.5.0"
+    },
+    "get_cradle2grave_by_id": {
+      "since": "3.5.0"
+    },
+    "get_device": {
+      "since": "3.5.0"
+    },
+    "get_deviceprofiles": {
+      "since": "3.5.0"
+    },
+    "get_deviceprofiles_by_make_by_model": {
+      "since": "3.5.0"
+    },
+    "get_deviceprofiles_count": {
+      "since": "3.5.0"
+    },
+    "get_devices": {
+      "since": "3.5.0"
+    },
+    "get_devices_2": {
+      "since": "3.5.0"
+    },
+    "get_dialplans": {
+      "since": "3.5.0"
+    },
+    "get_dialpolicy": {
+      "since": "3.5.0"
+    },
+    "get_dialpolicy_by_policy": {
+      "since": "3.5.0"
+    },
+    "get_dialpolicy_by_policy_permission": {
+      "since": "3.5.0"
+    },
+    "get_domain": {
+      "since": "3.5.0"
+    },
+    "get_domain_devices": {
+      "since": "3.5.0"
+    },
+    "get_domain_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "get_domain_fax_vendor": {
+      "since": "3.5.0"
+    },
+    "get_domain_phonenumbers": {
+      "since": "3.5.0"
+    },
+    "get_domain_sip_servers": {
+      "since": "3.5.0"
+    },
+    "get_domain_vcon": {
+      "since": "3.5.0"
+    },
+    "get_domains": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_autoattendants": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_callqueuereport_abandoned": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_callqueuereport_abandoned_by_callqueue": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_callqueues_by_callqueue_agents_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_calls": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_calls_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_cdrs_1": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_cdrs_2": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_cdrs_3": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_cdrs_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_charts_by_dashboard_id_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_charts_by_dashboard_id_list": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_conferences": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_conferences_by_conference": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_conferences_by_conference_cdr": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_conferences_by_conference_participants": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_conferences_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_connections": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_connections_by_connection_id": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_contacts": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_contacts_by_contact_id": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_departments_by_department_presence_list": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_departments_list": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_devices_by_device_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_devices_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_dialplans_by_dialplan_dialrules_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_dialpolicy_by_policy": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_dialpolicy_by_policy_permission": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_moh_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_msg_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_number_filters": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_phoneconfiguration_by_mac": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_phoneconfiguration_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_phones": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_phones_by_mac": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_phonetemplates": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_phonetemplates_by_name": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_phonetemplates_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_presence_list": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_queuedcall_by_queue": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_quotas": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_quotas_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_recordings_by_callid": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_schedule_by_schedule_name_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_schedule_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_sites": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_sites_by_site": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_sites_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_sites_list": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_smsblocks": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_statistics_agent": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_statistics_agent_by_agent": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_statistics_agent_callqueues_by_callqueue": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_statistics_agent_log": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_statistics_callqueues_aggregate": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_statistics_callqueues_by_callqueue": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_statistics_callqueues_per_queue": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_statistics_dnis": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_statistics_dnis_callqueues_by_callqueue": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_timeframes": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_timeframes_by_id": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_transcriptions": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_answerrules": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_answerrules_by_timeframe": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_answerrules_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_autoattendants_by_prompt": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_calls": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_calls_by_callid": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_cdrs": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_cdrs_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_contacts": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_contacts_by_contact_id": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_contacts_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_dashboards_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_dashboards_list": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_greetings_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_meetings": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_meetings_by_id": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_meetings_by_id_instance_by_instance_log": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_meetings_by_meeting_id_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_meetings_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_moh_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_recordings_by_callid": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_timeframes": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_timeframes_by_id": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_video": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_video_conference": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_video_contacts": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_vmailnag": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_vmailnag_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_voicemails_by_folder_count": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_voices": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_user_voices_by_language": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_users_by_usernumber_filters": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_video": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_video_availableproducts": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_video_hosts": {
+      "since": "3.5.0"
+    },
+    "get_domains_by_domain_video_products": {
+      "since": "3.5.0"
+    },
+    "get_domains_users_answerrules": {
+      "since": "3.5.0"
+    },
+    "get_domains_users_contacts": {
+      "since": "3.5.0"
+    },
+    "get_fax": {
+      "since": "3.5.0"
+    },
+    "get_fax_number": {
+      "since": "3.5.0"
+    },
+    "get_firewall": {
+      "since": "3.5.0"
+    },
+    "get_firewall_stats": {
+      "since": "3.5.0"
+    },
+    "get_health": {
+      "since": "3.5.0"
+    },
+    "get_health_status_api": {
+      "since": "3.5.0"
+    },
+    "get_holidays_by_country_by_region_by_year": {
+      "since": "3.5.0"
+    },
+    "get_holidays_by_country_by_year": {
+      "since": "3.5.0"
+    },
+    "get_holidays_countries": {
+      "since": "3.5.0"
+    },
+    "get_holidays_regions": {
+      "since": "3.5.0"
+    },
+    "get_inbox_member": {
+      "since": "3.5.0"
+    },
+    "get_insight_active_alerts": {
+      "since": "3.5.0"
+    },
+    "get_insight_by_label": {
+      "since": "3.5.0"
+    },
+    "get_list_contacts_groups_user": {
+      "since": "3.5.0"
+    },
+    "get_locales": {
+      "since": "3.5.0"
+    },
+    "get_message_session_for_user": {
+      "since": "3.5.0"
+    },
+    "get_message_sessions_for_domain": {
+      "since": "3.5.0"
+    },
+    "get_message_sessions_for_user": {
+      "since": "3.5.0"
+    },
+    "get_messages_for_messagesession": {
+      "since": "3.5.0"
+    },
+    "get_my_domain": {
+      "since": "3.5.0"
+    },
+    "get_my_user": {
+      "since": "3.5.0"
+    },
+    "get_namespaces": {
+      "since": "3.5.0"
+    },
+    "get_oidcproviders": {
+      "since": "3.5.0"
+    },
+    "get_oidcproviders_public": {
+      "since": "3.5.0"
+    },
+    "get_phonenumber": {
+      "since": "3.5.0"
+    },
+    "get_phonenumbers": {
+      "since": "3.5.0"
+    },
+    "get_phones": {
+      "since": "3.5.0"
+    },
+    "get_phones_by_mac": {
+      "since": "3.5.0"
+    },
+    "get_phones_count": {
+      "since": "3.5.0"
+    },
+    "get_provisionable_server": {
+      "since": "3.5.0"
+    },
+    "get_provisionable_servers": {
+      "since": "3.5.0"
+    },
+    "get_raw_translations": {
+      "since": "3.5.0"
+    },
+    "get_reseller": {
+      "since": "3.5.0"
+    },
+    "get_reseller_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "get_resellers": {
+      "since": "3.5.0"
+    },
+    "get_resellers_by_reseller_devices_count": {
+      "since": "3.5.0"
+    },
+    "get_resellers_by_reseller_quotas": {
+      "since": "3.5.0"
+    },
+    "get_resellers_by_reseller_quotas_count": {
+      "since": "3.5.0"
+    },
+    "get_resellers_by_reseller_schedule_count": {
+      "since": "3.5.0"
+    },
+    "get_resellers_count": {
+      "since": "3.5.0"
+    },
+    "get_restore": {
+      "since": "3.5.0"
+    },
+    "get_routecon_count": {
+      "since": "3.5.0"
+    },
+    "get_routes": {
+      "since": "3.5.0"
+    },
+    "get_routes_by_route_id_routecon": {
+      "since": "3.5.0"
+    },
+    "get_single_inbox": {
+      "since": "3.5.0"
+    },
+    "get_sip_flow": {
+      "since": "3.5.0"
+    },
+    "get_sip_flow_by_id": {
+      "since": "3.5.0"
+    },
+    "get_sms_numbers_for_domain": {
+      "since": "3.5.0"
+    },
+    "get_sms_numbers_for_user": {
+      "since": "3.5.0"
+    },
+    "get_smsblocks": {
+      "since": "3.5.0"
+    },
+    "get_specific_asset_metadata": {
+      "since": "3.5.0"
+    },
+    "get_specific_brand_domain_scoped": {
+      "since": "3.5.0"
+    },
+    "get_specific_brand_full_data": {
+      "since": "3.5.0"
+    },
+    "get_specific_model": {
+      "since": "3.5.0"
+    },
+    "get_status": {
+      "since": "3.5.0"
+    },
+    "get_supported_models": {
+      "since": "3.5.0"
+    },
+    "get_supported_models_by_vendor": {
+      "since": "3.5.0"
+    },
+    "get_system_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "get_translation_descriptions": {
+      "since": "3.5.0"
+    },
+    "get_translations_by_namespace": {
+      "since": "3.5.0"
+    },
+    "get_ui_extension": {
+      "since": "3.5.0"
+    },
+    "get_user": {
+      "since": "3.5.0"
+    },
+    "get_user_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "get_user_fax_number": {
+      "since": "3.5.0"
+    },
+    "get_user_vcon": {
+      "since": "3.5.0"
+    },
+    "get_users": {
+      "since": "3.5.0"
+    },
+    "get_video_resellers": {
+      "since": "3.5.0"
+    },
+    "inject_call_trace_event": {
+      "since": "3.5.0"
+    },
+    "install_packages": {
+      "since": "3.5.0"
+    },
+    "leave_messagesession": {
+      "since": "3.5.0"
+    },
+    "list_admin_only_dialrule_summaries": {
+      "since": "3.5.0"
+    },
+    "list_all_brands_super_user": {
+      "since": "3.5.0"
+    },
+    "list_all_cdrschedules": {
+      "since": "3.5.0"
+    },
+    "list_all_cdrschedules_list": {
+      "since": "3.5.0"
+    },
+    "list_allowed_ips": {
+      "since": "3.5.0"
+    },
+    "list_appinfo": {
+      "since": "3.5.0"
+    },
+    "list_archive_configs": {
+      "since": "3.5.0"
+    },
+    "list_assets_brand": {
+      "since": "3.5.0"
+    },
+    "list_assets_domain_scoped": {
+      "since": "3.5.0"
+    },
+    "list_assignable_scopes": {
+      "since": "3.5.0"
+    },
+    "list_brand_default_brands": {
+      "since": "3.5.0"
+    },
+    "list_brand_defaults": {
+      "since": "3.5.0"
+    },
+    "list_brand_defaults_for_brand": {
+      "since": "3.5.0"
+    },
+    "list_brand_defaults_for_server": {
+      "since": "3.5.0"
+    },
+    "list_brands_domain_minimal_fields": {
+      "since": "3.5.0"
+    },
+    "list_brands_for_domain_by_hostname": {
+      "since": "3.5.0"
+    },
+    "list_brands_for_reseller_by_hostname": {
+      "since": "3.5.0"
+    },
+    "list_brands_reseller_minimal_fields": {
+      "since": "3.5.0"
+    },
+    "list_call_center_reports": {
+      "since": "3.5.0"
+    },
+    "list_callcenter_codes": {
+      "since": "3.5.0"
+    },
+    "list_callcenter_codes_summary": {
+      "since": "3.5.0"
+    },
+    "list_callqueue_agents": {
+      "since": "3.5.0"
+    },
+    "list_callqueues": {
+      "since": "3.5.0"
+    },
+    "list_calls_active_history": {
+      "since": "3.5.0"
+    },
+    "list_calls_active_history_domain": {
+      "since": "3.5.0"
+    },
+    "list_cdrschedule_exports": {
+      "since": "3.5.0"
+    },
+    "list_cdrschedule_exports_reseller": {
+      "since": "3.5.0"
+    },
+    "list_cdrschedule_exports_systemwide": {
+      "since": "3.5.0"
+    },
+    "list_cdrschedules": {
+      "since": "3.5.0"
+    },
+    "list_cdrschedules_list": {
+      "since": "3.5.0"
+    },
+    "list_cdrschedules_reseller": {
+      "since": "3.5.0"
+    },
+    "list_cdrschedules_reseller_list": {
+      "since": "3.5.0"
+    },
+    "list_conference_participants": {
+      "since": "3.5.0"
+    },
+    "list_custom_scopes": {
+      "since": "3.5.0"
+    },
+    "list_default_object_fields": {
+      "since": "3.5.0"
+    },
+    "list_default_objects": {
+      "since": "3.5.0"
+    },
+    "list_defaults": {
+      "since": "3.5.0"
+    },
+    "list_defaults_domain": {
+      "since": "3.5.0"
+    },
+    "list_defaults_reseller": {
+      "since": "3.5.0"
+    },
+    "list_device_model_overrides": {
+      "since": "3.5.0"
+    },
+    "list_devices_reseller": {
+      "since": "3.5.0"
+    },
+    "list_dial_plan_dial_rules": {
+      "since": "3.5.0"
+    },
+    "list_dialplan_summaries": {
+      "since": "3.5.0"
+    },
+    "list_dialplans_for_domain": {
+      "since": "3.5.0"
+    },
+    "list_domain_addresses": {
+      "since": "3.5.0"
+    },
+    "list_domain_agents": {
+      "since": "3.5.0"
+    },
+    "list_domain_auto_attendants": {
+      "since": "3.5.0"
+    },
+    "list_domain_conferences": {
+      "since": "3.5.0"
+    },
+    "list_domain_connections": {
+      "since": "3.5.0"
+    },
+    "list_domain_contacts": {
+      "since": "3.5.0"
+    },
+    "list_domain_defaults": {
+      "since": "3.5.0"
+    },
+    "list_domain_devices": {
+      "since": "3.5.0"
+    },
+    "list_domain_dial_policies": {
+      "since": "3.5.0"
+    },
+    "list_domain_dial_policy_permissions": {
+      "since": "3.5.0"
+    },
+    "list_domain_dispositions": {
+      "since": "3.5.0"
+    },
+    "list_domain_fax_numbers": {
+      "since": "3.5.0"
+    },
+    "list_domain_oidcproviders": {
+      "since": "3.5.0"
+    },
+    "list_domain_park_summaries": {
+      "since": "3.5.0"
+    },
+    "list_domain_parks": {
+      "since": "3.5.0"
+    },
+    "list_domain_phonenumbers": {
+      "since": "3.5.0"
+    },
+    "list_domain_phones": {
+      "since": "3.5.0"
+    },
+    "list_domain_provisioning_defaults": {
+      "since": "3.5.0"
+    },
+    "list_domain_provisioning_defaults_for_server": {
+      "since": "3.5.0"
+    },
+    "list_domain_push": {
+      "since": "3.5.0"
+    },
+    "list_domain_restore_points": {
+      "since": "3.5.0"
+    },
+    "list_domain_route_profiles": {
+      "since": "3.5.0"
+    },
+    "list_domain_service_code_summaries": {
+      "since": "3.5.0"
+    },
+    "list_domain_service_codes": {
+      "since": "3.5.0"
+    },
+    "list_domain_settings": {
+      "since": "3.5.0"
+    },
+    "list_domain_speech_words": {
+      "since": "3.5.0"
+    },
+    "list_domain_subscriptions": {
+      "since": "3.5.0"
+    },
+    "list_domain_templates": {
+      "since": "3.5.0"
+    },
+    "list_domain_timeframes": {
+      "since": "3.5.0"
+    },
+    "list_fax_vendors": {
+      "since": "3.5.0"
+    },
+    "list_faxes": {
+      "since": "3.5.0"
+    },
+    "list_inbox_members_domain": {
+      "since": "3.5.0"
+    },
+    "list_inboxes_domain": {
+      "since": "3.5.0"
+    },
+    "list_inboxes_user": {
+      "since": "3.5.0"
+    },
+    "list_installed_packages": {
+      "since": "3.5.0"
+    },
+    "list_installed_packages_cluster": {
+      "since": "3.5.0"
+    },
+    "list_iotum_video_host_contacts_for_user": {
+      "since": "3.5.0"
+    },
+    "list_license_by_hostname": {
+      "since": "3.5.0"
+    },
+    "list_license_entries": {
+      "since": "3.5.0"
+    },
+    "list_licf_config_servers": {
+      "since": "3.5.0"
+    },
+    "list_licf_configs": {
+      "since": "3.5.0"
+    },
+    "list_message_sessions": {
+      "since": "3.5.0"
+    },
+    "list_ndp_config_servers": {
+      "since": "3.5.0"
+    },
+    "list_ndp_configs": {
+      "since": "3.5.0"
+    },
+    "list_networktests": {
+      "since": "3.5.0"
+    },
+    "list_networktests_domain": {
+      "since": "3.5.0"
+    },
+    "list_networktests_user": {
+      "since": "3.5.0"
+    },
+    "list_nmc_config_servers": {
+      "since": "3.5.0"
+    },
+    "list_nmc_configs": {
+      "since": "3.5.0"
+    },
+    "list_nms_config_names": {
+      "since": "3.5.0"
+    },
+    "list_nms_config_servers": {
+      "since": "3.5.0"
+    },
+    "list_nms_configs": {
+      "since": "3.5.0"
+    },
+    "list_nms_status_metrics": {
+      "since": "3.5.0"
+    },
+    "list_nms_status_servers": {
+      "since": "3.5.0"
+    },
+    "list_package_repositories": {
+      "since": "3.5.0"
+    },
+    "list_package_servers": {
+      "since": "3.5.0"
+    },
+    "list_parks": {
+      "since": "3.5.0"
+    },
+    "list_phone_summaries": {
+      "since": "3.5.0"
+    },
+    "list_processes": {
+      "since": "3.5.0"
+    },
+    "list_processes_by_hostname": {
+      "since": "3.5.0"
+    },
+    "list_processes_fields": {
+      "since": "3.5.0"
+    },
+    "list_provisioning_default_domains": {
+      "since": "3.5.0"
+    },
+    "list_provisioning_default_sites": {
+      "since": "3.5.0"
+    },
+    "list_push": {
+      "since": "3.5.0"
+    },
+    "list_push_configurations_domain": {
+      "since": "3.5.0"
+    },
+    "list_push_configurations_system": {
+      "since": "3.5.0"
+    },
+    "list_push_configurations_user": {
+      "since": "3.5.0"
+    },
+    "list_queues": {
+      "since": "3.5.0"
+    },
+    "list_quotas": {
+      "since": "3.5.0"
+    },
+    "list_recording_coreservers": {
+      "since": "3.5.0"
+    },
+    "list_recording_storage": {
+      "since": "3.5.0"
+    },
+    "list_recording_storage_platform": {
+      "since": "3.5.0"
+    },
+    "list_recordingentries": {
+      "since": "3.5.0"
+    },
+    "list_recordingentries_for_server": {
+      "since": "3.5.0"
+    },
+    "list_recordingservers": {
+      "since": "3.5.0"
+    },
+    "list_rejected_siprequests": {
+      "since": "3.5.0"
+    },
+    "list_rejectlog_by_hostname": {
+      "since": "3.5.0"
+    },
+    "list_reseller_settings": {
+      "since": "3.5.0"
+    },
+    "list_route_profiles": {
+      "since": "3.5.0"
+    },
+    "list_routecons": {
+      "since": "3.5.0"
+    },
+    "list_service_catalog": {
+      "since": "3.5.0"
+    },
+    "list_service_codes": {
+      "since": "3.5.0"
+    },
+    "list_services": {
+      "since": "3.5.0"
+    },
+    "list_site_provisioning_defaults": {
+      "since": "3.5.0"
+    },
+    "list_site_provisioning_defaults_for_server": {
+      "since": "3.5.0"
+    },
+    "list_sms_carriers": {
+      "since": "3.5.0"
+    },
+    "list_speech_word_names": {
+      "since": "3.5.0"
+    },
+    "list_speech_words": {
+      "since": "3.5.0"
+    },
+    "list_speech_words_domain": {
+      "since": "3.5.0"
+    },
+    "list_system_settings": {
+      "since": "3.5.0"
+    },
+    "list_template_variables": {
+      "since": "3.5.0"
+    },
+    "list_ui_extension_access_rules": {
+      "since": "3.5.0"
+    },
+    "list_ui_extension_versions": {
+      "since": "3.5.0"
+    },
+    "list_ui_extensions": {
+      "since": "3.5.0"
+    },
+    "list_ui_extensions_registry": {
+      "since": "3.5.0"
+    },
+    "list_user_addresses": {
+      "since": "3.5.0"
+    },
+    "list_user_answerrules": {
+      "since": "3.5.0"
+    },
+    "list_user_contacts": {
+      "since": "3.5.0"
+    },
+    "list_user_devices": {
+      "since": "3.5.0"
+    },
+    "list_user_fax_numbers": {
+      "since": "3.5.0"
+    },
+    "list_user_meetings": {
+      "since": "3.5.0"
+    },
+    "list_user_push": {
+      "since": "3.5.0"
+    },
+    "list_user_setting_names": {
+      "since": "3.5.0"
+    },
+    "list_user_settings": {
+      "since": "3.5.0"
+    },
+    "list_user_timeframes": {
+      "since": "3.5.0"
+    },
+    "list_users": {
+      "since": "3.5.0"
+    },
+    "list_users_userinfo": {
+      "since": "3.5.0"
+    },
+    "my_answer_rules": {
+      "since": "3.5.0"
+    },
+    "my_devices": {
+      "since": "3.5.0"
+    },
+    "my_voicemails": {
+      "since": "3.5.0"
+    },
+    "order_callcenter_codes": {
+      "since": "3.5.0"
+    },
+    "patch_domains_by_domain_users_by_user_calls_by_call_id_answer": {
+      "since": "3.5.0"
+    },
+    "patch_domains_by_domain_users_by_user_calls_by_call_id_hold": {
+      "since": "3.5.0"
+    },
+    "patch_domains_by_domain_users_by_user_calls_by_call_id_transfer": {
+      "since": "3.5.0"
+    },
+    "patch_domains_by_domain_users_by_user_calls_by_call_id_transfer_peer": {
+      "since": "3.5.0"
+    },
+    "patch_domains_by_domain_users_by_user_calls_by_call_id_unhold": {
+      "since": "3.5.0"
+    },
+    "perform_call_action_for_user": {
+      "since": "3.5.0"
+    },
+    "place_call": {
+      "since": "3.5.0"
+    },
+    "play_greeting": {
+      "since": "3.5.0"
+    },
+    "play_moh_file_domain": {
+      "since": "3.5.0"
+    },
+    "play_moh_file_user": {
+      "since": "3.5.0"
+    },
+    "play_msg_file_domain": {
+      "since": "3.5.0"
+    },
+    "play_msg_file_user": {
+      "since": "3.5.0"
+    },
+    "play_recording": {
+      "since": "3.5.0"
+    },
+    "play_speech_word": {
+      "since": "3.5.0"
+    },
+    "play_speech_word_domain": {
+      "since": "3.5.0"
+    },
+    "play_voicemail": {
+      "since": "3.5.0"
+    },
+    "post_backup": {
+      "since": "3.5.0"
+    },
+    "post_calls_report": {
+      "since": "3.5.0"
+    },
+    "post_config_definitions": {
+      "since": "3.5.0"
+    },
+    "post_dialplans": {
+      "since": "3.5.0"
+    },
+    "post_dialpolicy": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_autoattendants": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_backup": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_conferences": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_conferences_by_conference_participants": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_contacts": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_dialplans": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_number_filters": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_phoneconfiguration": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_phones": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_phonetemplates": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_queuedcall_by_callqueue": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_sites": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_smsblocks": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_timeframes_1": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_timeframes_2": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_timeframes_3": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_timeframes_4": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_timeframes_5": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_timeframes_by_id_1": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_timeframes_by_id_2": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_timeframes_by_id_3": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_answerrules": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_calls": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_contacts": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_host": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_host_contacts": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_meetings": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_meetings_by_id": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_meetings_by_id_instance_by_instance_log": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_meetings_get_id": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_msg": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_number_filters": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_timeframes_1": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_timeframes_2": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_timeframes_3": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_timeframes_4": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_timeframes_5": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_timeframes_by_id_1": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_timeframes_by_id_2": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_timeframes_by_id_3": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_video_conference": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_vmailnag": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_users_by_user_voices": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_video": {
+      "since": "3.5.0"
+    },
+    "post_domains_by_domain_video_subscription_by_slug": {
+      "since": "3.5.0"
+    },
+    "post_meetings_register_by_meeting_registration_id": {
+      "since": "3.5.0"
+    },
+    "post_phones": {
+      "since": "3.5.0"
+    },
+    "post_routecon": {
+      "since": "3.5.0"
+    },
+    "post_routes": {
+      "since": "3.5.0"
+    },
+    "post_routes_by_route_id_routecon": {
+      "since": "3.5.0"
+    },
+    "preview_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "prioritize_queued_call": {
+      "since": "3.5.0"
+    },
+    "provision_call_queue": {
+      "since": "3.5.0"
+    },
+    "provision_user": {
+      "since": "3.5.0"
+    },
+    "put_config_definitions_by_config_name": {
+      "since": "3.5.0"
+    },
+    "put_dialpolicy_by_policy": {
+      "since": "3.5.0"
+    },
+    "put_domain_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_conferences_by_conference": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_conferences_by_conference_participants_by_participant": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_contacts_by_contact_id": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_dialplans_by_dialplan": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_dialpolicy_by_policy": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_phoneconfiguration_by_mac": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_phones": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_phonetemplates_by_name": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_sites_by_site": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_smsblocks_by_id": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_timeframes_by_id_1": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_timeframes_by_id_2": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_timeframes_by_id_3": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_timeframes_by_id_4": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_timeframes_by_id_5": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_timeframes_by_id_6": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_timeframes_by_id_7": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_timeframes_by_id_8": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_answerrules_by_timeframe": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_answerrules_reorder": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_autoattendants_by_prompt": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_contacts_by_contact_id": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_host": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_meetings_by_meeting": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_timeframes_by_id_1": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_timeframes_by_id_2": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_timeframes_by_id_3": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_timeframes_by_id_4": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_timeframes_by_id_5": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_timeframes_by_id_6": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_timeframes_by_id_7": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_timeframes_by_id_8": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_users_by_user_vmailnag": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_video": {
+      "since": "3.5.0"
+    },
+    "put_domains_by_domain_video_subscriptions": {
+      "since": "3.5.0"
+    },
+    "put_phones": {
+      "since": "3.5.0"
+    },
+    "put_reseller_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "put_restore": {
+      "since": "3.5.0"
+    },
+    "put_routecon": {
+      "since": "3.5.0"
+    },
+    "put_routes": {
+      "since": "3.5.0"
+    },
+    "put_routes_by_route_id": {
+      "since": "3.5.0"
+    },
+    "put_routes_by_route_id_routecon_by_index": {
+      "since": "3.5.0"
+    },
+    "put_system_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "put_user_fax_cover_page": {
+      "since": "3.5.0"
+    },
+    "queue_health": {
+      "since": "3.5.0"
+    },
+    "queue_status": {
+      "since": "3.5.0"
+    },
+    "read_admin_only_dialplan": {
+      "since": "3.5.0"
+    },
+    "read_admin_only_dialrule": {
+      "since": "3.5.0"
+    },
+    "read_admin_only_dialrules": {
+      "since": "3.5.0"
+    },
+    "read_agent": {
+      "since": "3.5.0"
+    },
+    "read_agent_status": {
+      "since": "3.5.0"
+    },
+    "read_agent_status_timeline": {
+      "since": "3.5.0"
+    },
+    "read_agents": {
+      "since": "3.5.0"
+    },
+    "read_agents_domain": {
+      "since": "3.5.0"
+    },
+    "read_all_configurations": {
+      "since": "3.5.0"
+    },
+    "read_all_ns_api_configurations": {
+      "since": "3.5.0"
+    },
+    "read_archive_config": {
+      "since": "3.5.0"
+    },
+    "read_avatar": {
+      "since": "3.5.0"
+    },
+    "read_blocked_numbers_user": {
+      "since": "3.5.0"
+    },
+    "read_brand_default": {
+      "since": "3.5.0"
+    },
+    "read_call_center_report": {
+      "since": "3.5.0"
+    },
+    "read_call_dispostions": {
+      "since": "3.5.0"
+    },
+    "read_call_trace_by_cdr": {
+      "since": "3.5.0"
+    },
+    "read_call_trace_by_cdr_domain": {
+      "since": "3.5.0"
+    },
+    "read_callqueue": {
+      "since": "3.5.0"
+    },
+    "read_callqueue_history": {
+      "since": "3.5.0"
+    },
+    "read_callqueue_live_history": {
+      "since": "3.5.0"
+    },
+    "read_callqueues": {
+      "since": "3.5.0"
+    },
+    "read_cdr_call_quality": {
+      "since": "3.5.0"
+    },
+    "read_cdr_call_quality_by_domain": {
+      "since": "3.5.0"
+    },
+    "read_cdr_stats": {
+      "since": "3.5.0"
+    },
+    "read_cdr_stats_domain": {
+      "since": "3.5.0"
+    },
+    "read_cdr_top": {
+      "since": "3.5.0"
+    },
+    "read_cdr_vcon": {
+      "since": "3.5.0"
+    },
+    "read_cdrschedule": {
+      "since": "3.5.0"
+    },
+    "read_cdrschedule_export": {
+      "since": "3.5.0"
+    },
+    "read_cdrschedule_export_reseller": {
+      "since": "3.5.0"
+    },
+    "read_cdrschedule_export_systemwide": {
+      "since": "3.5.0"
+    },
+    "read_cdrschedule_reseller": {
+      "since": "3.5.0"
+    },
+    "read_cdrschedule_systemwide": {
+      "since": "3.5.0"
+    },
+    "read_charts": {
+      "since": "3.5.0"
+    },
+    "read_conference_participant": {
+      "since": "3.5.0"
+    },
+    "read_connection": {
+      "since": "3.5.0"
+    },
+    "read_custom_scope": {
+      "since": "3.5.0"
+    },
+    "read_dashboards": {
+      "since": "3.5.0"
+    },
+    "read_department": {
+      "since": "3.5.0"
+    },
+    "read_department_presence": {
+      "since": "3.5.0"
+    },
+    "read_departments": {
+      "since": "3.5.0"
+    },
+    "read_device_domain": {
+      "since": "3.5.0"
+    },
+    "read_device_model": {
+      "since": "3.5.0"
+    },
+    "read_device_model_override": {
+      "since": "3.5.0"
+    },
+    "read_device_model_overrides_raw": {
+      "since": "3.5.0"
+    },
+    "read_deviceprofile_image": {
+      "since": "3.5.0"
+    },
+    "read_dialplan_for_domain": {
+      "since": "3.5.0"
+    },
+    "read_dialrule": {
+      "since": "3.5.0"
+    },
+    "read_dialrules": {
+      "since": "3.5.0"
+    },
+    "read_domain_contact_avatar": {
+      "since": "3.5.0"
+    },
+    "read_domain_contact_avatar_file": {
+      "since": "3.5.0"
+    },
+    "read_domain_oidcprovider": {
+      "since": "3.5.0"
+    },
+    "read_domain_park": {
+      "since": "3.5.0"
+    },
+    "read_domain_presence": {
+      "since": "3.5.0"
+    },
+    "read_domain_provisioning_default": {
+      "since": "3.5.0"
+    },
+    "read_domain_provisioning_defaults_raw": {
+      "since": "3.5.0"
+    },
+    "read_domain_route_profile": {
+      "since": "3.5.0"
+    },
+    "read_domain_scoped_cdrcall_id": {
+      "since": "3.5.0"
+    },
+    "read_domain_service_code": {
+      "since": "3.5.0"
+    },
+    "read_domain_setting": {
+      "since": "3.5.0"
+    },
+    "read_domain_settings_catalog": {
+      "since": "3.5.0"
+    },
+    "read_greeting": {
+      "since": "3.5.0"
+    },
+    "read_greetings": {
+      "since": "3.5.0"
+    },
+    "read_image": {
+      "since": "3.5.0"
+    },
+    "read_iotum_video_host_for_user": {
+      "since": "3.5.0"
+    },
+    "read_iotum_video_subscription": {
+      "since": "3.5.0"
+    },
+    "read_licf_config": {
+      "since": "3.5.0"
+    },
+    "read_meeting_as_attendee": {
+      "since": "3.5.0"
+    },
+    "read_meeting_by_registration_id": {
+      "since": "3.5.0"
+    },
+    "read_meeting_instance": {
+      "since": "3.5.0"
+    },
+    "read_meeting_recording_token": {
+      "since": "3.5.0"
+    },
+    "read_messages": {
+      "since": "3.5.0"
+    },
+    "read_moh_domain": {
+      "since": "3.5.0"
+    },
+    "read_moh_file_domain": {
+      "since": "3.5.0"
+    },
+    "read_moh_file_user": {
+      "since": "3.5.0"
+    },
+    "read_moh_user": {
+      "since": "3.5.0"
+    },
+    "read_msg_domain": {
+      "since": "3.5.0"
+    },
+    "read_msg_file_domain": {
+      "since": "3.5.0"
+    },
+    "read_msg_file_user": {
+      "since": "3.5.0"
+    },
+    "read_msg_user": {
+      "since": "3.5.0"
+    },
+    "read_ndp_config": {
+      "since": "3.5.0"
+    },
+    "read_ndp_server_config": {
+      "since": "3.5.0"
+    },
+    "read_networktest": {
+      "since": "3.5.0"
+    },
+    "read_networktest_domain": {
+      "since": "3.5.0"
+    },
+    "read_networktest_user": {
+      "since": "3.5.0"
+    },
+    "read_nmc_config": {
+      "since": "3.5.0"
+    },
+    "read_nms_config": {
+      "since": "3.5.0"
+    },
+    "read_nms_status_series": {
+      "since": "3.5.0"
+    },
+    "read_oidcprovider": {
+      "since": "3.5.0"
+    },
+    "read_oidcprovider_logo": {
+      "since": "3.5.0"
+    },
+    "read_permission": {
+      "since": "3.5.0"
+    },
+    "read_permission_domain": {
+      "since": "3.5.0"
+    },
+    "read_phone_config_file": {
+      "since": "3.5.0"
+    },
+    "read_phone_config_file_in_domain": {
+      "since": "3.5.0"
+    },
+    "read_platform_quota": {
+      "since": "3.5.0"
+    },
+    "read_policies_domain": {
+      "since": "3.5.0"
+    },
+    "read_recording_coreserver": {
+      "since": "3.5.0"
+    },
+    "read_recording_storage": {
+      "since": "3.5.0"
+    },
+    "read_recordingentry_sync_job": {
+      "since": "3.5.0"
+    },
+    "read_recordingserver": {
+      "since": "3.5.0"
+    },
+    "read_reseller_quota": {
+      "since": "3.5.0"
+    },
+    "read_reseller_setting": {
+      "since": "3.5.0"
+    },
+    "read_route_profile": {
+      "since": "3.5.0"
+    },
+    "read_service": {
+      "since": "3.5.0"
+    },
+    "read_service_code": {
+      "since": "3.5.0"
+    },
+    "read_single_cdrcall_id": {
+      "since": "3.5.0"
+    },
+    "read_site_provisioning_default": {
+      "since": "3.5.0"
+    },
+    "read_site_provisioning_defaults_raw": {
+      "since": "3.5.0"
+    },
+    "read_sms_block": {
+      "since": "3.5.0"
+    },
+    "read_sms_carrier": {
+      "since": "3.5.0"
+    },
+    "read_sms_number": {
+      "since": "3.5.0"
+    },
+    "read_specific_active_call_domain": {
+      "since": "3.5.0"
+    },
+    "read_specific_configuration": {
+      "since": "3.5.0"
+    },
+    "read_speech_word": {
+      "since": "3.5.0"
+    },
+    "read_speech_word_domain": {
+      "since": "3.5.0"
+    },
+    "read_speech_word_file": {
+      "since": "3.5.0"
+    },
+    "read_speech_word_file_domain": {
+      "since": "3.5.0"
+    },
+    "read_subscription": {
+      "since": "3.5.0"
+    },
+    "read_subscriptions": {
+      "since": "3.5.0"
+    },
+    "read_subscriptions_domain": {
+      "since": "3.5.0"
+    },
+    "read_system_setting": {
+      "since": "3.5.0"
+    },
+    "read_template": {
+      "since": "3.5.0"
+    },
+    "read_template_variable": {
+      "since": "3.5.0"
+    },
+    "read_ui_extension_settings": {
+      "since": "3.5.0"
+    },
+    "read_user_avatar": {
+      "since": "3.5.0"
+    },
+    "read_user_avatar_count": {
+      "since": "3.5.0"
+    },
+    "read_user_avatar_file": {
+      "since": "3.5.0"
+    },
+    "read_user_contact_avatar": {
+      "since": "3.5.0"
+    },
+    "read_user_contact_avatar_file": {
+      "since": "3.5.0"
+    },
+    "read_user_email_reports": {
+      "since": "3.5.0"
+    },
+    "read_user_scoped_cdrcall_id": {
+      "since": "3.5.0"
+    },
+    "read_user_setting": {
+      "since": "3.5.0"
+    },
+    "read_voicemail": {
+      "since": "3.5.0"
+    },
+    "read_voicemails": {
+      "since": "3.5.0"
+    },
+    "reanalyze_ui_extension_versions": {
+      "since": "3.5.0"
+    },
+    "reboot_device": {
+      "since": "3.5.0"
+    },
+    "reboot_device_for_user": {
+      "since": "3.5.0"
+    },
+    "reboot_devices_bulk": {
+      "since": "3.5.0"
+    },
+    "recent_activity_for_number": {
+      "since": "3.5.0"
+    },
+    "recent_calls": {
+      "since": "3.5.0"
+    },
+    "refresh_package_lists": {
+      "since": "3.5.0"
+    },
+    "refresh_package_lists_local": {
+      "since": "3.5.0"
+    },
+    "register_push_configuration_domain": {
+      "since": "3.5.0"
+    },
+    "register_push_configuration_system": {
+      "since": "3.5.0"
+    },
+    "register_push_configuration_user": {
+      "since": "3.5.0"
+    },
+    "reload_service_units": {
+      "since": "3.5.0"
+    },
+    "remove_allowed_ip": {
+      "since": "3.5.0"
+    },
+    "remove_allowed_ip_alias": {
+      "since": "3.5.0"
+    },
+    "render_speech_word": {
+      "since": "3.5.0"
+    },
+    "render_speech_word_domain": {
+      "since": "3.5.0"
+    },
+    "render_speech_words_bulk": {
+      "since": "3.5.0"
+    },
+    "render_speech_words_bulk_domain": {
+      "since": "3.5.0"
+    },
+    "reorder_hold_messages_domain": {
+      "since": "3.5.0"
+    },
+    "reorder_hold_messages_user": {
+      "since": "3.5.0"
+    },
+    "reorder_mohdomain": {
+      "since": "3.5.0"
+    },
+    "reorder_mohuser": {
+      "since": "3.5.0"
+    },
+    "replace_asset_image_domain_scoped": {
+      "since": "3.5.0"
+    },
+    "replace_brand_asset_image": {
+      "since": "3.5.0"
+    },
+    "replace_device_model_overrides_raw": {
+      "since": "3.5.0"
+    },
+    "replace_domain_provisioning_defaults_raw": {
+      "since": "3.5.0"
+    },
+    "replace_site_provisioning_defaults_raw": {
+      "since": "3.5.0"
+    },
+    "restart_service": {
+      "since": "3.5.0"
+    },
+    "restore_domain_backup": {
+      "since": "3.5.0"
+    },
+    "save_voicemail": {
+      "since": "3.5.0"
+    },
+    "schedule_forwarding": {
+      "since": "3.5.0"
+    },
+    "search_api": {
+      "since": "3.5.0"
+    },
+    "search_call_trace_events": {
+      "since": "3.5.0"
+    },
+    "search_users": {
+      "since": "3.5.0"
+    },
+    "seed_callcenter_codes": {
+      "since": "3.5.0"
+    },
+    "send_call_center_report_email": {
+      "since": "3.5.0"
+    },
+    "send_email": {
+      "since": "3.5.0"
+    },
+    "send_fax": {
+      "since": "3.5.0"
+    },
+    "send_message": {
+      "since": "3.5.0"
+    },
+    "send_message_chat": {
+      "since": "3.5.0"
+    },
+    "send_message_group_chat": {
+      "since": "3.5.0"
+    },
+    "send_message_group_sms": {
+      "since": "3.5.0"
+    },
+    "send_message_media_chat": {
+      "since": "3.5.0"
+    },
+    "send_message_mms": {
+      "since": "3.5.0"
+    },
+    "send_message_sms": {
+      "since": "3.5.0"
+    },
+    "send_platform_email": {
+      "since": "3.5.0"
+    },
+    "set_hold_message": {
+      "since": "3.5.0"
+    },
+    "start_session": {
+      "since": "3.5.0"
+    },
+    "switch_queue": {
+      "since": "3.5.0"
+    },
+    "sync_filesystem": {
+      "since": "3.5.0"
+    },
+    "sync_recordingentries": {
+      "since": "3.5.0"
+    },
+    "transfer_call": {
+      "since": "3.5.0"
+    },
+    "unblock_ip": {
+      "since": "3.5.0"
+    },
+    "unregister_push_configuration_domain": {
+      "since": "3.5.0"
+    },
+    "unregister_push_configuration_system": {
+      "since": "3.5.0"
+    },
+    "unregister_push_configuration_user": {
+      "since": "3.5.0"
+    },
+    "update_address_endpoint": {
+      "since": "3.5.0"
+    },
+    "update_address_for_domain": {
+      "since": "3.5.0"
+    },
+    "update_address_for_user": {
+      "since": "3.5.0"
+    },
+    "update_admin_only_dialplan": {
+      "since": "3.5.0"
+    },
+    "update_admin_only_dialrule": {
+      "since": "3.5.0"
+    },
+    "update_agent": {
+      "since": "3.5.0"
+    },
+    "update_archive_config": {
+      "since": "3.5.0"
+    },
+    "update_avatar_user": {
+      "since": "3.5.0"
+    },
+    "update_brand": {
+      "since": "3.5.0"
+    },
+    "update_brand_default": {
+      "since": "3.5.0"
+    },
+    "update_brand_domain_scoped": {
+      "since": "3.5.0"
+    },
+    "update_call_center_report": {
+      "since": "3.5.0"
+    },
+    "update_callcenter_code": {
+      "since": "3.5.0"
+    },
+    "update_callqueue": {
+      "since": "3.5.0"
+    },
+    "update_cdrrecord": {
+      "since": "3.5.0"
+    },
+    "update_cdrschedule": {
+      "since": "3.5.0"
+    },
+    "update_cdrschedule_reseller": {
+      "since": "3.5.0"
+    },
+    "update_cdrschedule_systemwide": {
+      "since": "3.5.0"
+    },
+    "update_chart": {
+      "since": "3.5.0"
+    },
+    "update_config": {
+      "since": "3.5.0"
+    },
+    "update_config_key": {
+      "since": "3.5.0"
+    },
+    "update_configuration": {
+      "since": "3.5.0"
+    },
+    "update_configuration_2": {
+      "since": "3.5.0"
+    },
+    "update_connection": {
+      "since": "3.5.0"
+    },
+    "update_connection_2": {
+      "since": "3.5.0"
+    },
+    "update_custom_scope": {
+      "since": "3.5.0"
+    },
+    "update_dashboard": {
+      "since": "3.5.0"
+    },
+    "update_default": {
+      "since": "3.5.0"
+    },
+    "update_default_domain": {
+      "since": "3.5.0"
+    },
+    "update_default_reseller": {
+      "since": "3.5.0"
+    },
+    "update_device": {
+      "since": "3.5.0"
+    },
+    "update_device_model": {
+      "since": "3.5.0"
+    },
+    "update_device_model_override": {
+      "since": "3.5.0"
+    },
+    "update_device_profile": {
+      "since": "3.5.0"
+    },
+    "update_dialrule": {
+      "since": "3.5.0"
+    },
+    "update_domain": {
+      "since": "3.5.0"
+    },
+    "update_domain_oidcprovider": {
+      "since": "3.5.0"
+    },
+    "update_domain_park": {
+      "since": "3.5.0"
+    },
+    "update_domain_provisioning_default": {
+      "since": "3.5.0"
+    },
+    "update_domain_quota": {
+      "since": "3.5.0"
+    },
+    "update_domain_route_profile": {
+      "since": "3.5.0"
+    },
+    "update_domain_scoped_cdr": {
+      "since": "3.5.0"
+    },
+    "update_domain_service_code": {
+      "since": "3.5.0"
+    },
+    "update_domain_setting": {
+      "since": "3.5.0"
+    },
+    "update_fax_number": {
+      "since": "3.5.0"
+    },
+    "update_greeting_base64": {
+      "since": "3.5.0"
+    },
+    "update_greeting_file_upload": {
+      "since": "3.5.0"
+    },
+    "update_greeting_tts": {
+      "since": "3.5.0"
+    },
+    "update_image_base64": {
+      "since": "3.5.0"
+    },
+    "update_image_file_upload": {
+      "since": "3.5.0"
+    },
+    "update_inbox_domain": {
+      "since": "3.5.0"
+    },
+    "update_licf_config": {
+      "since": "3.5.0"
+    },
+    "update_meeting_attendee": {
+      "since": "3.5.0"
+    },
+    "update_member_inbox": {
+      "since": "3.5.0"
+    },
+    "update_message_session_participants": {
+      "since": "3.5.0"
+    },
+    "update_message_session_session_name": {
+      "since": "3.5.0"
+    },
+    "update_moh_domain_base64": {
+      "since": "3.5.0"
+    },
+    "update_moh_domain_file_upload": {
+      "since": "3.5.0"
+    },
+    "update_moh_domain_tts": {
+      "since": "3.5.0"
+    },
+    "update_moh_user_base64": {
+      "since": "3.5.0"
+    },
+    "update_moh_user_file_upload": {
+      "since": "3.5.0"
+    },
+    "update_moh_user_tts": {
+      "since": "3.5.0"
+    },
+    "update_msg_domain_file_upload": {
+      "since": "3.5.0"
+    },
+    "update_msg_user_file_upload": {
+      "since": "3.5.0"
+    },
+    "update_my_answer_rule": {
+      "since": "3.5.0"
+    },
+    "update_ndp_config": {
+      "since": "3.5.0"
+    },
+    "update_ndp_server": {
+      "since": "3.5.0"
+    },
+    "update_nmc_config": {
+      "since": "3.5.0"
+    },
+    "update_nms_config": {
+      "since": "3.5.0"
+    },
+    "update_ns_api_configuration": {
+      "since": "3.5.0"
+    },
+    "update_permission": {
+      "since": "3.5.0"
+    },
+    "update_permission_domain": {
+      "since": "3.5.0"
+    },
+    "update_phonenumber": {
+      "since": "3.5.0"
+    },
+    "update_phonenumber_available": {
+      "since": "3.5.0"
+    },
+    "update_phonenumber_offnet": {
+      "since": "3.5.0"
+    },
+    "update_phonenumber_queue": {
+      "since": "3.5.0"
+    },
+    "update_phonenumber_user": {
+      "since": "3.5.0"
+    },
+    "update_platform_quota": {
+      "since": "3.5.0"
+    },
+    "update_push_configuration_domain": {
+      "since": "3.5.0"
+    },
+    "update_push_configuration_system": {
+      "since": "3.5.0"
+    },
+    "update_push_configuration_user": {
+      "since": "3.5.0"
+    },
+    "update_recording_coreserver": {
+      "since": "3.5.0"
+    },
+    "update_recording_storage": {
+      "since": "3.5.0"
+    },
+    "update_recordingentry": {
+      "since": "3.5.0"
+    },
+    "update_recordingentry_for_server": {
+      "since": "3.5.0"
+    },
+    "update_recordingserver": {
+      "since": "3.5.0"
+    },
+    "update_reseller": {
+      "since": "3.5.0"
+    },
+    "update_reseller_quota": {
+      "since": "3.5.0"
+    },
+    "update_reseller_setting": {
+      "since": "3.5.0"
+    },
+    "update_route_profile": {
+      "since": "3.5.0"
+    },
+    "update_service_code": {
+      "since": "3.5.0"
+    },
+    "update_site_provisioning_default": {
+      "since": "3.5.0"
+    },
+    "update_sms_carrier": {
+      "since": "3.5.0"
+    },
+    "update_smsnumber": {
+      "since": "3.5.0"
+    },
+    "update_speech_word": {
+      "since": "3.5.0"
+    },
+    "update_speech_word_domain": {
+      "since": "3.5.0"
+    },
+    "update_subscription": {
+      "since": "3.5.0"
+    },
+    "update_subscription_domain": {
+      "since": "3.5.0"
+    },
+    "update_system_setting": {
+      "since": "3.5.0"
+    },
+    "update_template_base64": {
+      "since": "3.5.0"
+    },
+    "update_translation": {
+      "since": "3.5.0"
+    },
+    "update_ui_extension": {
+      "since": "3.5.0"
+    },
+    "update_ui_extension_access_rule": {
+      "since": "3.5.0"
+    },
+    "update_ui_extension_settings": {
+      "since": "3.5.0"
+    },
+    "update_user": {
+      "since": "3.5.0"
+    },
+    "update_user_email_reports": {
+      "since": "3.5.0"
+    },
+    "update_user_fax_number": {
+      "since": "3.5.0"
+    },
+    "update_user_scoped_cdr": {
+      "since": "3.5.0"
+    },
+    "update_user_setting": {
+      "since": "3.5.0"
+    },
+    "upgrade_all_packages": {
+      "since": "3.5.0"
+    },
+    "upload_asset_domain_scoped": {
+      "since": "3.5.0"
+    },
+    "upload_new_brand_asset": {
+      "since": "3.5.0"
+    },
+    "upload_oidcprovider_logo": {
+      "since": "3.5.0"
+    },
+    "upload_speech_word": {
+      "since": "3.5.0"
+    },
+    "upload_speech_word_domain": {
+      "since": "3.5.0"
+    },
+    "upsert_user_setting": {
+      "since": "3.5.0"
+    },
+    "user_profile": {
+      "since": "3.5.0"
+    },
+    "v1_address_copy_endpoint_to_domain": {
+      "since": "3.5.0"
+    },
+    "v1_address_count": {
+      "since": "3.5.0"
+    },
+    "v1_address_create": {
+      "since": "3.5.0"
+    },
+    "v1_address_create_endpoint": {
+      "since": "3.5.0"
+    },
+    "v1_address_delete": {
+      "since": "3.5.0"
+    },
+    "v1_address_delete_endpoint": {
+      "since": "3.5.0"
+    },
+    "v1_address_duplicate": {
+      "since": "3.5.0"
+    },
+    "v1_address_read": {
+      "since": "3.5.0"
+    },
+    "v1_address_read_endpoints": {
+      "since": "3.5.0"
+    },
+    "v1_address_update": {
+      "since": "3.5.0"
+    },
+    "v1_address_update_user_endpoints": {
+      "since": "3.5.0"
+    },
+    "v1_address_validate": {
+      "since": "3.5.0"
+    },
+    "v1_agent_count": {
+      "since": "3.5.0"
+    },
+    "v1_agent_create": {
+      "since": "3.5.0"
+    },
+    "v1_agent_delete": {
+      "since": "3.5.0"
+    },
+    "v1_agent_delete_2": {
+      "since": "3.5.0"
+    },
+    "v1_agent_read": {
+      "since": "3.5.0"
+    },
+    "v1_agent_update": {
+      "since": "3.5.0"
+    },
+    "v1_agent_updatestatus": {
+      "since": "3.5.0"
+    },
+    "v1_agentlog_create": {
+      "since": "3.5.0"
+    },
+    "v1_agentlog_read": {
+      "since": "3.5.0"
+    },
+    "v1_answerrule_count": {
+      "since": "3.5.0"
+    },
+    "v1_answerrule_create": {
+      "since": "3.5.0"
+    },
+    "v1_answerrule_delete": {
+      "since": "3.5.0"
+    },
+    "v1_answerrule_read": {
+      "since": "3.5.0"
+    },
+    "v1_answerrule_reorder": {
+      "since": "3.5.0"
+    },
+    "v1_audio_count": {
+      "since": "3.5.0"
+    },
+    "v1_audio_delete": {
+      "since": "3.5.0"
+    },
+    "v1_audio_link_delete": {
+      "since": "3.5.0"
+    },
+    "v1_audio_link_update": {
+      "since": "3.5.0"
+    },
+    "v1_audio_play": {
+      "since": "3.5.0"
+    },
+    "v1_audio_read": {
+      "since": "3.5.0"
+    },
+    "v1_audio_update": {
+      "since": "3.5.0"
+    },
+    "v1_audio_upload": {
+      "since": "3.5.0"
+    },
+    "v1_call_answer": {
+      "since": "3.5.0"
+    },
+    "v1_call_calltorecord": {
+      "since": "3.5.0"
+    },
+    "v1_call_count": {
+      "since": "3.5.0"
+    },
+    "v1_call_disconnect": {
+      "since": "3.5.0"
+    },
+    "v1_call_holdorig": {
+      "since": "3.5.0"
+    },
+    "v1_call_holdterm": {
+      "since": "3.5.0"
+    },
+    "v1_call_make": {
+      "since": "3.5.0"
+    },
+    "v1_call_park": {
+      "since": "3.5.0"
+    },
+    "v1_call_park_2": {
+      "since": "3.5.0"
+    },
+    "v1_call_playback": {
+      "since": "3.5.0"
+    },
+    "v1_call_read": {
+      "since": "3.5.0"
+    },
+    "v1_call_record_pause": {
+      "since": "3.5.0"
+    },
+    "v1_call_recordstart": {
+      "since": "3.5.0"
+    },
+    "v1_call_recordstop": {
+      "since": "3.5.0"
+    },
+    "v1_call_recordstop_2": {
+      "since": "3.5.0"
+    },
+    "v1_call_reject": {
+      "since": "3.5.0"
+    },
+    "v1_call_report": {
+      "since": "3.5.0"
+    },
+    "v1_call_transfer": {
+      "since": "3.5.0"
+    },
+    "v1_call_unhold": {
+      "since": "3.5.0"
+    },
+    "v1_callidemgr_read": {
+      "since": "3.5.0"
+    },
+    "v1_callqueue_create": {
+      "since": "3.5.0"
+    },
+    "v1_callqueue_delete": {
+      "since": "3.5.0"
+    },
+    "v1_callqueue_read": {
+      "since": "3.5.0"
+    },
+    "v1_callqueue_update": {
+      "since": "3.5.0"
+    },
+    "v1_callqueueemailreport_create": {
+      "since": "3.5.0"
+    },
+    "v1_callqueueemailreport_delete": {
+      "since": "3.5.0"
+    },
+    "v1_callqueueemailreport_read": {
+      "since": "3.5.0"
+    },
+    "v1_callqueueemailreport_update": {
+      "since": "3.5.0"
+    },
+    "v1_callqueuereport_report": {
+      "since": "3.5.0"
+    },
+    "v1_callqueuestat_read": {
+      "since": "3.5.0"
+    },
+    "v1_callrequest_create": {
+      "since": "3.5.0"
+    },
+    "v1_callrequest_delete": {
+      "since": "3.5.0"
+    },
+    "v1_callrequest_read": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_countbydomain": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_countbygroup": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_countbyterritory": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_countbyuser": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_optimizecdrs": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_purgecdrs": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_readbydomain": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_readbygroup": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_readbyid": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_readbyterritory": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_readbyuser": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_reportbydomain": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_reportbygroup": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_reportbygrouptype": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_reportbyhostname": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_reportbyreseller": {
+      "since": "3.5.0"
+    },
+    "v1_cdr2_update": {
+      "since": "3.5.0"
+    },
+    "v1_cdrexport_create": {
+      "since": "3.5.0"
+    },
+    "v1_cdrexport_delete": {
+      "since": "3.5.0"
+    },
+    "v1_cdrexport_download": {
+      "since": "3.5.0"
+    },
+    "v1_cdrexport_read": {
+      "since": "3.5.0"
+    },
+    "v1_cdrexport_update": {
+      "since": "3.5.0"
+    },
+    "v1_cdrschedule_count": {
+      "since": "3.5.0"
+    },
+    "v1_cdrschedule_create": {
+      "since": "3.5.0"
+    },
+    "v1_cdrschedule_delete": {
+      "since": "3.5.0"
+    },
+    "v1_cdrschedule_read": {
+      "since": "3.5.0"
+    },
+    "v1_cdrschedule_update": {
+      "since": "3.5.0"
+    },
+    "v1_chart_count": {
+      "since": "3.5.0"
+    },
+    "v1_chart_create": {
+      "since": "3.5.0"
+    },
+    "v1_chart_delete": {
+      "since": "3.5.0"
+    },
+    "v1_chart_list": {
+      "since": "3.5.0"
+    },
+    "v1_chart_read": {
+      "since": "3.5.0"
+    },
+    "v1_chart_update": {
+      "since": "3.5.0"
+    },
+    "v1_conference_count": {
+      "since": "3.5.0"
+    },
+    "v1_conference_create": {
+      "since": "3.5.0"
+    },
+    "v1_conference_delete": {
+      "since": "3.5.0"
+    },
+    "v1_conference_read": {
+      "since": "3.5.0"
+    },
+    "v1_conference_update": {
+      "since": "3.5.0"
+    },
+    "v1_conferencecdr_cdr": {
+      "since": "3.5.0"
+    },
+    "v1_connection_count": {
+      "since": "3.5.0"
+    },
+    "v1_connection_create": {
+      "since": "3.5.0"
+    },
+    "v1_connection_delete": {
+      "since": "3.5.0"
+    },
+    "v1_connection_read": {
+      "since": "3.5.0"
+    },
+    "v1_connection_update": {
+      "since": "3.5.0"
+    },
+    "v1_contact_count": {
+      "since": "3.5.0"
+    },
+    "v1_contact_create": {
+      "since": "3.5.0"
+    },
+    "v1_contact_delete": {
+      "since": "3.5.0"
+    },
+    "v1_contact_read": {
+      "since": "3.5.0"
+    },
+    "v1_contact_read_2": {
+      "since": "3.5.0"
+    },
+    "v1_contact_update": {
+      "since": "3.5.0"
+    },
+    "v1_conversation_read": {
+      "since": "3.5.0"
+    },
+    "v1_dashboard_count": {
+      "since": "3.5.0"
+    },
+    "v1_dashboard_create": {
+      "since": "3.5.0"
+    },
+    "v1_dashboard_delete": {
+      "since": "3.5.0"
+    },
+    "v1_dashboard_favorite": {
+      "since": "3.5.0"
+    },
+    "v1_dashboard_hide": {
+      "since": "3.5.0"
+    },
+    "v1_dashboard_list": {
+      "since": "3.5.0"
+    },
+    "v1_dashboard_read": {
+      "since": "3.5.0"
+    },
+    "v1_dashboard_update": {
+      "since": "3.5.0"
+    },
+    "v1_defaultvalue_read": {
+      "since": "3.5.0"
+    },
+    "v1_department_list": {
+      "since": "3.5.0"
+    },
+    "v1_device_count": {
+      "since": "3.5.0"
+    },
+    "v1_device_create": {
+      "since": "3.5.0"
+    },
+    "v1_device_delete": {
+      "since": "3.5.0"
+    },
+    "v1_device_read": {
+      "since": "3.5.0"
+    },
+    "v1_device_update": {
+      "since": "3.5.0"
+    },
+    "v1_devicemodel_read": {
+      "since": "3.5.0"
+    },
+    "v1_deviceprofile_count": {
+      "since": "3.5.0"
+    },
+    "v1_deviceprofile_create": {
+      "since": "3.5.0"
+    },
+    "v1_deviceprofile_read": {
+      "since": "3.5.0"
+    },
+    "v1_dialplan_create": {
+      "since": "3.5.0"
+    },
+    "v1_dialplan_read": {
+      "since": "3.5.0"
+    },
+    "v1_dialpolicy_read": {
+      "since": "3.5.0"
+    },
+    "v1_dialrule_count": {
+      "since": "3.5.0"
+    },
+    "v1_dialrule_create": {
+      "since": "3.5.0"
+    },
+    "v1_dialrule_delete": {
+      "since": "3.5.0"
+    },
+    "v1_dialrule_delete_2": {
+      "since": "3.5.0"
+    },
+    "v1_dialrule_read": {
+      "since": "3.5.0"
+    },
+    "v1_dialrule_update": {
+      "since": "3.5.0"
+    },
+    "v1_domain_count": {
+      "since": "3.5.0"
+    },
+    "v1_domain_count_2": {
+      "since": "3.5.0"
+    },
+    "v1_domain_create": {
+      "since": "3.5.0"
+    },
+    "v1_domain_delete": {
+      "since": "3.5.0"
+    },
+    "v1_domain_read": {
+      "since": "3.5.0"
+    },
+    "v1_domain_readbilling": {
+      "since": "3.5.0"
+    },
+    "v1_domain_update": {
+      "since": "3.5.0"
+    },
+    "v1_elementdomain_read": {
+      "since": "3.5.0"
+    },
+    "v1_email_notifyunreadmessages": {
+      "since": "3.5.0"
+    },
+    "v1_email_readprocessemail": {
+      "since": "3.5.0"
+    },
+    "v1_email_readprocessemail_2": {
+      "since": "3.5.0"
+    },
+    "v1_event_create": {
+      "since": "3.5.0"
+    },
+    "v1_event_delete": {
+      "since": "3.5.0"
+    },
+    "v1_event_read": {
+      "since": "3.5.0"
+    },
+    "v1_image_read": {
+      "since": "3.5.0"
+    },
+    "v1_image_readimage": {
+      "since": "3.5.0"
+    },
+    "v1_mac_count": {
+      "since": "3.5.0"
+    },
+    "v1_mac_create": {
+      "since": "3.5.0"
+    },
+    "v1_mac_delete": {
+      "since": "3.5.0"
+    },
+    "v1_mac_read": {
+      "since": "3.5.0"
+    },
+    "v1_mac_update": {
+      "since": "3.5.0"
+    },
+    "v1_meeting_count": {
+      "since": "3.5.0"
+    },
+    "v1_meeting_create": {
+      "since": "3.5.0"
+    },
+    "v1_meeting_delete": {
+      "since": "3.5.0"
+    },
+    "v1_meeting_deleteevents": {
+      "since": "3.5.0"
+    },
+    "v1_meeting_logevent": {
+      "since": "3.5.0"
+    },
+    "v1_meeting_read": {
+      "since": "3.5.0"
+    },
+    "v1_meeting_readevents": {
+      "since": "3.5.0"
+    },
+    "v1_meeting_request": {
+      "since": "3.5.0"
+    },
+    "v1_meeting_update": {
+      "since": "3.5.0"
+    },
+    "v1_message_create": {
+      "since": "3.5.0"
+    },
+    "v1_message_delete": {
+      "since": "3.5.0"
+    },
+    "v1_message_read": {
+      "since": "3.5.0"
+    },
+    "v1_message_read_media": {
+      "since": "3.5.0"
+    },
+    "v1_messagesession_accept": {
+      "since": "3.5.0"
+    },
+    "v1_messagesession_delete": {
+      "since": "3.5.0"
+    },
+    "v1_messagesession_end": {
+      "since": "3.5.0"
+    },
+    "v1_messagesession_leave": {
+      "since": "3.5.0"
+    },
+    "v1_messagesession_read": {
+      "since": "3.5.0"
+    },
+    "v1_messagesession_update": {
+      "since": "3.5.0"
+    },
+    "v1_ndpserver_list": {
+      "since": "3.5.0"
+    },
+    "v1_ndpserver_read": {
+      "since": "3.5.0"
+    },
+    "v1_participant_create": {
+      "since": "3.5.0"
+    },
+    "v1_participant_read": {
+      "since": "3.5.0"
+    },
+    "v1_permission_create": {
+      "since": "3.5.0"
+    },
+    "v1_permission_delete": {
+      "since": "3.5.0"
+    },
+    "v1_permission_read": {
+      "since": "3.5.0"
+    },
+    "v1_permission_update": {
+      "since": "3.5.0"
+    },
+    "v1_phoneconfiguration_count": {
+      "since": "3.5.0"
+    },
+    "v1_phoneconfiguration_create": {
+      "since": "3.5.0"
+    },
+    "v1_phoneconfiguration_delete": {
+      "since": "3.5.0"
+    },
+    "v1_phoneconfiguration_read": {
+      "since": "3.5.0"
+    },
+    "v1_phonenumber_count": {
+      "since": "3.5.0"
+    },
+    "v1_phonenumber_create": {
+      "since": "3.5.0"
+    },
+    "v1_phonenumber_delete": {
+      "since": "3.5.0"
+    },
+    "v1_phonenumber_read": {
+      "since": "3.5.0"
+    },
+    "v1_phonenumber_update": {
+      "since": "3.5.0"
+    },
+    "v1_presence_list": {
+      "since": "3.5.0"
+    },
+    "v1_queued_read": {
+      "since": "3.5.0"
+    },
+    "v1_queued_updatequeued": {
+      "since": "3.5.0"
+    },
+    "v1_queuedcall_create_queued_call": {
+      "since": "3.5.0"
+    },
+    "v1_quota_create": {
+      "since": "3.5.0"
+    },
+    "v1_quota_delete": {
+      "since": "3.5.0"
+    },
+    "v1_quota_read": {
+      "since": "3.5.0"
+    },
+    "v1_quota_update": {
+      "since": "3.5.0"
+    },
+    "v1_quotausage_readusages": {
+      "since": "3.5.0"
+    },
+    "v1_recording_create": {
+      "since": "3.5.0"
+    },
+    "v1_recording_delete": {
+      "since": "3.5.0"
+    },
+    "v1_recording_read": {
+      "since": "3.5.0"
+    },
+    "v1_recording_update": {
+      "since": "3.5.0"
+    },
+    "v1_reseller_count": {
+      "since": "3.5.0"
+    },
+    "v1_reseller_create": {
+      "since": "3.5.0"
+    },
+    "v1_reseller_delete": {
+      "since": "3.5.0"
+    },
+    "v1_reseller_read": {
+      "since": "3.5.0"
+    },
+    "v1_reseller_update": {
+      "since": "3.5.0"
+    },
+    "v1_route_countroute": {
+      "since": "3.5.0"
+    },
+    "v1_route_createroute": {
+      "since": "3.5.0"
+    },
+    "v1_route_deleteroute": {
+      "since": "3.5.0"
+    },
+    "v1_route_readroute": {
+      "since": "3.5.0"
+    },
+    "v1_route_updateroute": {
+      "since": "3.5.0"
+    },
+    "v1_routecon_countrouteconn": {
+      "since": "3.5.0"
+    },
+    "v1_routecon_createroutecon": {
+      "since": "3.5.0"
+    },
+    "v1_routecon_deleterouteconn": {
+      "since": "3.5.0"
+    },
+    "v1_routecon_readroutecon": {
+      "since": "3.5.0"
+    },
+    "v1_routecon_updaterouteconn": {
+      "since": "3.5.0"
+    },
+    "v1_site_countsites": {
+      "since": "3.5.0"
+    },
+    "v1_site_list": {
+      "since": "3.5.0"
+    },
+    "v1_site_read": {
+      "since": "3.5.0"
+    },
+    "v1_site_readbilling": {
+      "since": "3.5.0"
+    },
+    "v1_smsnumber_count": {
+      "since": "3.5.0"
+    },
+    "v1_smsnumber_create": {
+      "since": "3.5.0"
+    },
+    "v1_smsnumber_read": {
+      "since": "3.5.0"
+    },
+    "v1_smsnumber_update": {
+      "since": "3.5.0"
+    },
+    "v1_statistics_readagentlog": {
+      "since": "3.5.0"
+    },
+    "v1_statistics_readdnisstats": {
+      "since": "3.5.0"
+    },
+    "v1_statistics_readqueuestats": {
+      "since": "3.5.0"
+    },
+    "v1_statistics_readuserstats": {
+      "since": "3.5.0"
+    },
+    "v1_subscriber_count": {
+      "since": "3.5.0"
+    },
+    "v1_subscriber_create": {
+      "since": "3.5.0"
+    },
+    "v1_subscriber_create_2": {
+      "since": "3.5.0"
+    },
+    "v1_subscriber_delete": {
+      "since": "3.5.0"
+    },
+    "v1_subscriber_list": {
+      "since": "3.5.0"
+    },
+    "v1_subscriber_read": {
+      "since": "3.5.0"
+    },
+    "v1_subscriber_update": {
+      "since": "3.5.0"
+    },
+    "v1_timeframe_create": {
+      "since": "3.5.0"
+    },
+    "v1_timeframe_read": {
+      "since": "3.5.0"
+    },
+    "v1_timeframe_update": {
+      "since": "3.5.0"
+    },
+    "v1_timerange_create": {
+      "since": "3.5.0"
+    },
+    "v1_timerange_update": {
+      "since": "3.5.0"
+    },
+    "v1_trace_export": {
+      "since": "3.5.0"
+    },
+    "v1_turn_read": {
+      "since": "3.5.0"
+    },
+    "v1_uiconfig_count": {
+      "since": "3.5.0"
+    },
+    "v1_uiconfig_create": {
+      "since": "3.5.0"
+    },
+    "v1_uiconfig_delete": {
+      "since": "3.5.0"
+    },
+    "v1_uiconfig_read": {
+      "since": "3.5.0"
+    },
+    "v1_uiconfig_update": {
+      "since": "3.5.0"
+    },
+    "v1_uiconfigdef_count": {
+      "since": "3.5.0"
+    },
+    "v1_uiconfigdef_create_definition": {
+      "since": "3.5.0"
+    },
+    "v1_uiconfigdef_delete_definition": {
+      "since": "3.5.0"
+    },
+    "v1_uiconfigdef_read": {
+      "since": "3.5.0"
+    },
+    "v1_upload_create": {
+      "since": "3.5.0"
+    },
+    "v1_upload_upload": {
+      "since": "3.5.0"
+    },
+    "v1_vmailnag_count": {
+      "since": "3.5.0"
+    },
+    "v1_vmailnag_create": {
+      "since": "3.5.0"
+    },
+    "v1_vmailnag_delete": {
+      "since": "3.5.0"
+    },
+    "v1_vmailnag_read": {
+      "since": "3.5.0"
+    },
+    "v1_vmailnag_update": {
+      "since": "3.5.0"
+    },
+    "validate_address": {
+      "since": "3.5.0"
+    },
+    "validate_smtpcreds_send_test_email": {
+      "since": "3.5.0"
+    },
+    "verify_oidcprovider": {
+      "since": "3.5.0"
+    },
+    "version": {
+      "since": "3.5.0"
+    },
+    "voicemail_inbox_summary": {
+      "since": "3.5.0"
+    }
+  },
+  "retired": {}
+}

@@ -2,11 +2,8 @@
  * Escape-hatch meta-tools that give the model access to the full generated
  * tool registry without flooding the default tool list.
  *
- *   search_api(query, limit?)   — keyword search across all 727 generated
- *                                  tools by name and description.
- *   call_api(tool_name, args)   — invoke any generated tool by name. All
- *                                  existing filters (disable patterns, role
- *                                  tier, disabled actions) still apply.
+ *   search_api(query, limit?) searches generated tools by name and description.
+ *   call_api(tool_name, args) invokes a generated tool through the same filters.
  */
 
 import type { CuratedTool, CuratedResult } from './types.js';

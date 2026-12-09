@@ -1,6 +1,6 @@
 {
   "name": "netsapiens-mcp",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "MCP server for the NetSapiens API: per-user sign-in, role-aware tools, version-aware availability",
   "main": "build/index.js",
   "types": "build/index.d.ts",
@@ -24,7 +24,9 @@
     "./cutover-protocol.mjs": {
       "types": "./build/store/cutover-protocol.d.ts",
       "default": "./build/store/cutover-protocol.mjs"
-    }
+    },
+    "./tool-catalog.json": "./build/catalog/tool-catalog.json",
+    "./tool-catalog.json.sha256": "./build/catalog/tool-catalog.json.sha256"
   },
   "bin": {
     "netsapiens-mcp": "build/index.js"
@@ -35,17 +37,21 @@
     "build": "npm run check:cutover && tsc --noEmit && npm run bundle:cutover && npm run check:cutover && tsc && node scripts/copy-protocol-sources.mjs",
     "dev": "tsx src/index.ts",
     "start": "node build/index.js",
+    "predev": "npm run generate:catalog",
     "watch": "tsx watch src/index.ts",
+    "prewatch": "npm run generate:catalog",
     "clean": "rimraf build",
     "generate:governance": "tsx scripts/generate-governance.ts",
+    "generate:catalog": "tsx scripts/generate-catalog.ts",
     "specs:fetch": "tsx scripts/fetch-specs.ts",
     "specs:probe": "tsx scripts/probe-routes.ts",
     "specs:validate": "tsx scripts/validate-observations.ts",
-    "generate": "tsx scripts/generate-tools.ts && tsx scripts/generate-v1-tools.ts && tsx scripts/generate-governance.ts && tsx scripts/generate-availability.ts",
+    "generate": "tsx scripts/generate-tools.ts && tsx scripts/generate-v1-tools.ts && tsx scripts/generate-governance.ts && tsx scripts/generate-availability.ts && npm run generate:catalog",
     "availability:diff": "tsx scripts/availability-diff.ts",
     "readme:facts": "tsx scripts/readme-facts.ts",
     "prebuild": "npm run clean && npm run generate",
     "prepack": "npm run build",
+    "pretest": "npm run generate:catalog",
     "test": "npm run check:cutover && vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

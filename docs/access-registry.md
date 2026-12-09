@@ -334,6 +334,10 @@ For each request, the client decides in this order and reports the first refusal
 
 The decision runs on every dispatch, including calls that reach a tool through another tool, through a search, or through a promotion.
 
+An allow or deny entry may name a tool explicitly. A name without `*` matches exactly; an explicit list does not grow when a later connector adds tools. Groups and wildcard patterns can match tools added later. In curated mode, `search_api` finds permitted generated tools and `call_api` checks the inner tool's own name and groups before running it. Each meta tool must itself be allowed. A generated tool can also be called directly by its exact name.
+
+The package exports `netsapiens-mcp/tool-catalog.json` and its `.sha256` sidecar. The catalog describes the tools this connector can run in curated mode, their operations, classifications and policy groups. `/health` reports its version, SHA-256 and runnable count, alongside the deployment's tool mode, read-only setting, promotion setting, disabled tool patterns and disabled actions. Compare the hash with the catalog bytes before using a local copy for permission decisions.
+
 **Names and patterns.** A tool name longer than 256 characters is refused as `not_allowed` before any pattern is tried, under every policy, the unset one included. No tool the package ships has a name that long, so the limit refuses no real tool. Patterns match the whole name. `*` matches any run of characters, including none and line breaks. Every other character matches only itself. Matching takes time linear in the name, so a pattern cannot stall a call.
 
 Operations are checked before a request leaves the client. An operation is refused when:

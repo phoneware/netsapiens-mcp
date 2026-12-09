@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import http from 'node:http';
 import { scryptSync } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 // ---------------------------------------------------------------------------
 // Module mocks — must come before importing the module under test
@@ -183,6 +185,11 @@ const ENV_KEYS = [
   'MCP_BASE_URL',
   'MCP_STATELESS',
   'MCP_SECOND_FACTOR_POLICY',
+  'MCP_TOOL_MODE',
+  'MCP_READ_ONLY',
+  'MCP_DISABLE_PROMOTION',
+  'MCP_DISABLED_TOOLS',
+  'MCP_DISABLED_ACTIONS',
   ...DISCLOSURE_ENV_KEYS,
 ] as const;
 
@@ -319,6 +326,27 @@ describe('startHttpServer()', () => {
     expect(body.mode).toBe('session');
 
     consoleSpy.mockRestore();
+  });
+  it('reports the shipped catalog and the effective tool settings', async () => {
+    process.env.MCP_TOOL_MODE = 'full';
+    process.env.MCP_READ_ONLY = 'true';
+    process.env.MCP_DISABLE_PROMOTION = 'true';
+    process.env.MCP_DISABLED_TOOLS = 'place_call, v1_*';
+    process.env.MCP_DISABLED_ACTIONS = 'delete,update';
+    testPort = await startFixture(servers);
+    const res = await request(testPort, 'GET', '/health');
+    const bytes = readFileSync(new URL('../../build/catalog/tool-catalog.json', import.meta.url));
+    const catalog = JSON.parse(bytes.toString('utf8'));
+    expect(res.status).toBe(200);
+    expect(JSON.parse(res.body).tools).toEqual({
+      mode: 'full',
+      readOnly: true,
+      promotion: false,
+      disabledTools: ['place_call', 'v1_*'],
+      disabledActions: ['delete', 'update'],
+      catalog: { version: catalog.version, sha256: createHash('sha256').update(bytes).digest('hex'), count: catalog.tools.length },
+    });
+    expect(Buffer.byteLength(res.body)).toBeLessThan(64 * 1024);
   });
   it('reports presence flags and the effective method without revealing configuration', async () => {
     const key = 'canary-api-key';

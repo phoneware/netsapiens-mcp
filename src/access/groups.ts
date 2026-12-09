@@ -193,15 +193,18 @@ export function getToolCatalogView(): ToolCatalogView {
  */
 export function enumerateToolCatalog(): readonly ToolCatalogEntry[] {
  const view = getToolCatalogView();
+ const generated = generatedRegistry();
  const names = [
   ...CURATED_CATALOG.map((tool) => tool.schema.name),
   ...buildMetaTools(new Map(), async () => undefined).map((tool) => tool.schema.name),
-  ...generatedRegistry().keys(),
+  ...generated.keys(),
  ];
  const entries = new Map<string, ToolCatalogEntry>();
  for (const name of names) {
   const entry = view.lookupTool(name);
-  if (entry) entries.set(entry.canonical, entry);
+  if (entry && !(entry.groups.includes('@generated') && generated.get(entry.canonical)?.operation?.multipartOnly)) {
+   entries.set(entry.canonical, entry);
+  }
  }
  return [...entries.values()];
 }
