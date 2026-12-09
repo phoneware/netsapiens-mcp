@@ -10,6 +10,7 @@ import { toolRegistry } from '../generated/registry.js';
 import { v1ToolRegistry } from '../generated/v1/registry.js';
 import { CURATED_CATALOG } from '../tools/curated/catalog.js';
 import { buildMetaTools } from '../tools/curated/meta.js';
+import { cleanCatalogText } from '../../scripts/catalog-text.js';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const catalogPath = resolve(root, 'build/catalog/tool-catalog.json');
@@ -50,6 +51,10 @@ describe('published tool catalog', () => {
  process.env.MCP_TOOL_MODE = 'curated';
  const bytes = readFileSync(catalogPath);
  const catalog = JSON.parse(bytes.toString('utf8')) as Catalog;
+
+ it('decodes documentation entities only once', () => {
+  expect(cleanCatalogText('&amp;quot; &quot; &amp;')).toBe('&quot; " &');
+ });
 
  it('matches all runnable dispatch names and their policy groups', () => {
   expect(catalog.mode).toBe('curated');

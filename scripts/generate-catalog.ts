@@ -13,6 +13,7 @@ import { CURATED_CATALOG } from '../src/tools/curated/catalog.js';
 import { buildMetaTools } from '../src/tools/curated/meta.js';
 import type { CuratedTool } from '../src/tools/curated/types.js';
 import { toolMinRole } from '../src/tools/index.js';
+import { cleanCatalogText as clean } from './catalog-text.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const json = <T>(path: string): T => JSON.parse(readFileSync(resolve(root, path), 'utf8')) as T;
@@ -24,10 +25,6 @@ function fileForTag(tag: string): string {
  return tag.toLowerCase().replace(/[\\/\\\\]/g, '-').replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
 }
 
-function clean(text: string): string {
- return text.replace(/\\'/g, "'").replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"')
-  .replace(/[\u2013\u2014]/g, ' ').replace(/[`\r\n]/g, ' ').replace(/\s+/g, ' ').trim();
-}
 
 function sentence(text: string, fallback: string): string {
  const first = clean(text).split(/(?<=[.!?])\s/)[0]?.trim() || fallback;
