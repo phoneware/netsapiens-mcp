@@ -161,7 +161,7 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      - run: npx vitest run src/store/__tests__/sqlite.test.ts src/__tests__/config-store.test.ts --testTimeout=120000 --hookTimeout=120000
+      - run: npm test -- src/store/__tests__/sqlite.test.ts src/__tests__/config-store.test.ts --testTimeout=120000 --hookTimeout=120000
 
   ci:
     # A skipped job can satisfy a required check. Keep proof dispatches from reporting a check named ci.
