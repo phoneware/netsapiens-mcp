@@ -35,8 +35,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # This guard reads git history and runs every time.
       - name: Token guard
+        # This guard reads git history and runs every time.
         run: |
           if git grep -nE 'NPM_TOK[E]N|NODE_AUTH_TOK[E]N' -- .github; then exit 1; fi
       - uses: actions/setup-node@v4
@@ -245,8 +245,8 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      # These scripts prepare containers and mounts, so their side effects run every time.
       - name: Check proof source
+        # These scripts prepare containers and mounts, so their side effects run every time.
         run: bash .github/proof/stage.sh preflight
       - name: Stage proof inputs
         run: bash .github/proof/stage.sh stage
