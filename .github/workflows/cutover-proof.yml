@@ -18,6 +18,7 @@ on:
       - '.github/workflows/cutover-proof.yml'
 permissions:
   contents: read
+  id-token: write # No cloud trust was found in this repository's workflows.
 
 jobs:
   cutover-proof:
@@ -31,23 +32,37 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Dependency installation prepares the job.
       - run: npm ci
+      - uses: jwaldrip/stoop@3ee92eb59799621effc4717461ef85944ed4af78 # v0.17.0
+        with:
+          scope: cutover
       - name: Bundle is current
+        # The git diff checks the current checkout state on every run.
+        env:
+          STOOP_FULL: '1'
+        shell: stoop sh {0}
         run: |
           npm run bundle:cutover
           git diff --exit-code -- src/store/cutover-protocol.mjs
+      # Start the emulator on each run; later checks depend on it.
       - name: Start Firestore emulator
         run: |
           docker run -d --name fs-emu -p 8080:8080 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
             gcloud emulators firestore start --host-port=0.0.0.0:8080
           for _ in $(seq 1 60); do curl -sf http://localhost:8080 >/dev/null && exit 0; sleep 2; done
           docker logs fs-emu; exit 1
+      # Runner mount permissions must be applied every run.
       - name: Permit the fixed factory mounts on this disposable runner
         run: sudo chmod 0777 /opt /run
       - name: Generate tool catalog
         run: npm run generate:catalog
+        shell: stoop sh {0}
       - name: Gated cutover suites (serial, emulator)
+        shell: stoop sh {0}
         env:
+          # Emulator state is outside the traced process tree.
+          STOOP_FULL: '1'
           NETSAPIENS_CUTOVER_CONTAINER: '1'
           CI: 'true'
           FIRESTORE_EMULATOR_HOST: localhost:8080

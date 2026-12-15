@@ -46,7 +46,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release-gate.mjs source --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
+      # Dependency installation is required setup.
       - run: npm ci
+      # Candidate code has no OIDC token; release checks run every time without recording.
+      - uses: jwaldrip/stoop@3ee92eb59799621effc4717461ef85944ed4af78 # v0.17.0
+        with:
+          scope: release-build
+          mode: 'off'
+      # The emulator must start on each release run.
       - name: Start Firestore emulator
         run: |
           docker run -d --name fs-emu -p 8080:8080 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
@@ -54,12 +61,15 @@ jobs:
           for _ in $(seq 1 60); do curl -sf http://localhost:8080 >/dev/null && exit 0; sleep 2; done
           docker logs fs-emu; exit 1
       - name: Run tests
+        shell: stoop sh {0}
         run: npm test
         env:
           NSMCP_REQUIRE_FIRESTORE_EMULATOR: '1'
           FIRESTORE_EMULATOR_HOST: localhost:8080
           GOOGLE_CLOUD_PROJECT: firestore-test
       - run: npm run build
+        shell: stoop sh {0}
+      # Freezing a package creates artifacts and environment values needed by downstream jobs.
       - name: Freeze package
         id: freeze
         env:
@@ -80,12 +90,14 @@ jobs:
           overwrite: true
       - name: Verify package contents
         run: node scripts/verify-pack.mjs "$RUNNER_TEMP/release-tarball/$TARBALL"
+        shell: stoop sh {0}
       - name: Check frozen artifact
         env:
           SHA256: ${{ steps.freeze.outputs.sha256 }}
           SHA512: ${{ steps.freeze.outputs.sha512 }}
         run: node scripts/release-gate.mjs artifact --tarball "$RUNNER_TEMP/release-tarball/$TARBALL" --version "$VERSION" --sha256 "$SHA256" --sha512 "$SHA512"
       - name: Run consumer e2e
+        shell: stoop sh {0}
         env:
           FIRESTORE_EMULATOR_HOST: localhost:8080
           GOOGLE_CLOUD_PROJECT: firestore-test
