@@ -20,6 +20,7 @@
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
   <a href="https://github.com/phoneware/netsapiens-mcp/releases"><img src="https://img.shields.io/badge/release-v3.0.0-blue.svg" alt="Release"></a>
   <a href="https://github.com/phoneware/netsapiens-mcp/actions/workflows/ci.yml"><img src="https://github.com/phoneware/netsapiens-mcp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://stoop.build/docs/privacy.html#totals"><img src="https://metrics.stoop.build/b/opz6gyj2wnirdeometh7kqgr7u.svg" alt="Net CI time saved in this repository over the last 30 days"></a>
   <img src="https://img.shields.io/badge/MCP-compatible-0891b2.svg" alt="MCP compatible">
   <img src="https://img.shields.io/badge/node-%E2%89%A522.13-3c873a.svg" alt="Node 22.13 or later">
 </p>
