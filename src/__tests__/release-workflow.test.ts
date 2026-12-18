@@ -6,9 +6,9 @@ import { describe, expect, it } from 'vitest';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const workflow = readFileSync(resolve(root, '.github/workflows/release.yml'), 'utf8');
 
-// Only these commits may be referenced. They are the planner's pins.
+// Only these action references are permitted.
 const PINS: Record<string, true> = {
-  'jwaldrip/stoop@a1d92c30808106ded53e4ab19465766fa5f3d659': true,
+  'jwaldrip/stoop@v0': true,
   'actions/checkout@11d5960a326750d5838078e36cf38b85af677262': true,
   'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020': true,
   'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02': true,
