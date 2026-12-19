@@ -28,7 +28,7 @@ describe('README and documentation facts', () => {
     }
   });
 
-  it('mentions phoneware only in github.com/phoneware repository URLs', () => {
+  it('mentions phoneware only in repository URLs and the README’s hosted report link', () => {
     for (const [filename, content] of [
       ['README.md', readme],
       ['docs/reference.md', reference],
@@ -39,12 +39,12 @@ describe('README and documentation facts', () => {
       const lines = content.split('\n');
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-        if (/phoneware/i.test(line)) {
-          expect(
-            line,
-            `Unexpected phoneware reference in ${filename}:${i + 1}: ${line}`,
-          ).toMatch(/github\.com\/phoneware\/netsapiens-mcp/i);
-        }
+        if (!/phoneware/i.test(line)) continue;
+        const withoutRepo = line.replace(/https:\/\/github\.com\/phoneware\/netsapiens-mcp\b/gi, '');
+        const remaining = filename === 'README.md'
+          ? withoutRepo.replace('href="https://reports.stoop.build/phoneware/netsapiens-mcp"', '')
+          : withoutRepo;
+        expect(remaining, `Unexpected phoneware reference in ${filename}:${i + 1}`).not.toMatch(/phoneware/i);
       }
     }
   });
